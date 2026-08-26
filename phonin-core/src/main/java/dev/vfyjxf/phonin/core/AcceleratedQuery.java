@@ -14,6 +14,8 @@ import dev.vfyjxf.phonin.core.util.Codepoints;
  * same {@link Options} — the accelerator only caches, it does not change semantics. Switching
  * between {@code contains}/{@code begins} (partial) and {@code matches} (exact) rebuilds the cache,
  * so prefer one mode per compiled query (the typical stable-call usage).
+ *
+ * <p>Not thread-safe: it mutates its shared accelerator's caches. Create one per thread.
  */
 public final class AcceleratedQuery {
 

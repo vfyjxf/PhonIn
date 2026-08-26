@@ -27,7 +27,9 @@ import java.util.BitSet;
 final class CodepointTrie {
 
     /**
-     * A node splits from flat to trie-form once it holds this many entries.
+     * A node splits from flat to trie-form once it holds this many entries (the NDense pair list
+     * stores a (pool position, id) pair per entry, so the raw size check fires at THRESHOLD / 2 =
+     * 64 entries).
      */
     static final int THRESHOLD = 128;
 
@@ -255,7 +257,7 @@ final class CodepointTrie {
                 }
             } else if (children != null) {
                 // The default entry-set iterator allocates a fresh MapEntry per child (verified in
-                // the fastutil 8.5.15 bytecode); fastIterator reuses a single Entry, so a bushy
+                // the fastutil 8.5.x bytecode); fastIterator reuses a single Entry, so a bushy
                 // trie does not churn Entry objects on every search.
                 ObjectIterator<Int2ObjectMap.Entry<Node>> it =
                         Int2ObjectMaps.fastIterator(children);

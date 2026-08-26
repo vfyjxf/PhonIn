@@ -68,10 +68,9 @@ public final class FuzzyRules {
 
     //endregion
     //region Korean
-    // Korean now uses 2-bulsik keyboard input (QWERTY key sequences) instead of Revised
-    // Romanization. The former romaji-based fuzzy rules (ae↔e, r↔l, oe↔we) are removed because
-    // they operated on romaji substrings that do not appear in keyboard key sequences.
-    // Keyboard-specific fuzzy rules (adjacent-key errors, shift-key errors) may be added later.
+    // No fuzzy rules: Korean matches via the 2-bulsik keyboard (QWERTY key sequences) instead of
+    // Revised Romanization, so romaji-based rules (ae<->e, r<->l, oe<->we) have no surface to act
+    // on. Keyboard-specific fuzzy rules (adjacent/shift-key errors) may be added here later.
 
     //endregion
     //region registry

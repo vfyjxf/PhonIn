@@ -86,6 +86,10 @@ public final class MatchContext {
 
     /**
      * The forced normalized reading for {@code position}, segmenting {@code text} once.
+     *
+     * <p>The segmentation is keyed by the text array <em>reference</em>: passing a fresh array per
+     * call re-segments each time (fine), but mutating and reusing one array across calls yields
+     * stale readings silently — treat texts as immutable once handed to the matcher.
      */
     private String forcedReading(int[] text, int position) {
         if (polyphoneText != text) {

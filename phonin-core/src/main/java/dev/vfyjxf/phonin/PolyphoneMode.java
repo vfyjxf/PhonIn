@@ -16,10 +16,10 @@ package dev.vfyjxf.phonin;
  *
  * <p>PRECISE works on the direct API ({@link PhonIn#contains}/{@link PhonIn#begins}/{@link
  * PhonIn#matches}). It is rejected on the accelerator-based paths ({@link PhonIn#compile} / {@link
- * dev.vfyjxf.phonin.core.search.Searcher}): their speed rests on {@link
+ * dev.vfyjxf.phonin.search.Searcher}): their speed rests on {@link
  * dev.vfyjxf.phonin.core.match.Accelerator} caching {@code IndexSet}s per codepoint shared across all
- * names, which a name-and-position-dependent restriction breaks. A non-accelerated precise {@code
- * Searcher} is a documented follow-up.
+ * names, which a name-and-position-dependent restriction breaks. For an indexed PRECISE search use
+ * {@code Searchers.best}, which returns the key-interning {@code PreciseSearcher}.
  */
 public enum PolyphoneMode {
     OFF,

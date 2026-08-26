@@ -70,9 +70,11 @@ public final class ByBlockRouter implements CodepointRouter {
 
     private static boolean isHan(int cp) {
         // CJK Unified Ideographs and its Extension blocks (A..G) plus Compatibility Ideographs.
-        // Bounds are the Unicode block edges; non-Han plane-2/3 blocks fall in gaps between them.
+        // Bounds are generous block-snapshot edges: contiguous Han ranges cover each block and the
+        // gaps between them hold non-Han plane-2/3 blocks. (URO here includes only CJK Unified
+        // Ideographs proper — the Extension tails live in their own ranges below.)
         return in(cp, 0x3400, 0x4DBF) // CJK Ext A
-                || in(cp, 0x4E00, 0x9FFF) // CJK Unified (+ Ext A-F ideographs tail)
+                || in(cp, 0x4E00, 0x9FFF) // CJK Unified Ideographs (URO)
                 || in(cp, 0xF900, 0xFAFF) // CJK Compatibility Ideographs
                 || in(cp, 0x20000, 0x2A6DF) // CJK Ext B
                 || in(cp, 0x2A700, 0x2B73F) // CJK Ext C

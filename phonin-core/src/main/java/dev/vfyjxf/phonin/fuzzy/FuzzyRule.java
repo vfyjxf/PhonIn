@@ -9,7 +9,9 @@ import java.util.Set;
  * <b>exactly</b> (same name, same transform) so the fuzzy cases generated in Python are a faithful
  * regression net for the engine.
  *
- * <p>Phase 2B ships with no rules enabled; concrete rules land in Phase 2F.
+ * <p>The built-in catalogue ships fifteen rules across Mandarin, Cantonese, Zhuyin and Japanese;
+ * see {@code FuzzyRules.rules()}. No rule is enabled unless it is explicitly added to the call's
+ * {@link dev.vfyjxf.phonin.Options}.
  */
 public interface FuzzyRule {
     /**
