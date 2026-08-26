@@ -1,6 +1,5 @@
 // Shadow 8.3.x keeps the historical com.github.jengelman class packages (relocated upstream only
 // since 9.x); the maintained coordinate / plugin id is com.gradleup.shadow.
-import com.github.jengelman.gradle.plugins.shadow.ShadowExtension
 import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
 
 // The matching engine and the PhonIn entry point. Exposes the public API and the data loader;
@@ -24,27 +23,26 @@ tasks.withType<ShadowJar>().configureEach {
     minimize()
 }
 
-// Publish the shadow jar as a separate 'all' artifact with no transitive dependencies.
-publishing {
-    publications {
-        create<MavenPublication>("shadow") {
-            artifactId = "${project.name}-all"
-            project.extensions.configure<ShadowExtension>("shadow") {
-                component(this@create)
-            }
-        }
-    }
-}
-
+// Publish the shadow jar as a standalone '-all' artifact. The publication is deliberately NOT
+// wired to the java component: a fat jar carries no transitive dependencies, and a second
+// component-backed publication with different coordinates breaks sibling modules' Gradle module
+// metadata generation (shadow 8.3.x). Instead the shadowRuntimeElements variant is skipped on the
+// java component below, and this POM-only publication owns the '-all' artifact.
 afterEvaluate {
-    // The Shadow plugin adds shadowRuntimeElements to the java component; keep it out of the
-    // default 'maven' publication so the normal artifact is not duplicated. The standalone
-    // shadow publication below owns the phonin-core-all artifact.
     val shadowRuntimeElements = configurations.findByName("shadowRuntimeElements")
     if (shadowRuntimeElements != null) {
         val adhoc = components["java"] as org.gradle.api.component.AdhocComponentWithVariants
         adhoc.withVariantsFromConfiguration(shadowRuntimeElements) {
             skip()
+        }
+    }
+}
+
+publishing {
+    publications {
+        create<MavenPublication>("shadow") {
+            artifactId = "${project.name}-all"
+            artifact(tasks.named("shadowJar"))
         }
     }
 }
