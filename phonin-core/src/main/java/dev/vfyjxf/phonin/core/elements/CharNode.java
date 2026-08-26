@@ -22,6 +22,8 @@ public final class CharNode implements Element {
     public IndexSet match(String query, int start, boolean partial) {
         // literal: a query char equal to this codepoint consumes one char. (Query is latin,
         // so this only fires for ascii-range text codepoints; CJK never equals a latin query char.)
+        // Raw masks, not IndexSet.zero()/one(): no allocation beyond the result itself.
+        // 0x2 = {1} (a one-char match), 0x0 = empty -- see IndexSet's bit contract.
         boolean literalMatch = start < query.length() && query.charAt(start) == codepoint;
         IndexSet ret = new IndexSet(literalMatch ? 0x2 : 0x0);
         for (Element e : readings) {

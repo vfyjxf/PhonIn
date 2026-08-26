@@ -3,6 +3,8 @@ package dev.vfyjxf.phonin.core.search;
 import dev.vfyjxf.phonin.MatchMode;
 import dev.vfyjxf.phonin.Options;
 import dev.vfyjxf.phonin.core.elements.CharNode;
+import dev.vfyjxf.phonin.core.match.Backtrack;
+import dev.vfyjxf.phonin.core.match.IndexCache;
 import dev.vfyjxf.phonin.core.match.MatchContext;
 import dev.vfyjxf.phonin.core.util.IndexSet;
 import dev.vfyjxf.phonin.search.Searcher;
@@ -63,7 +65,14 @@ public final class PreciseSearcher<T> implements Searcher<T> {
     //endregion
     //region search state (per search call)
     private String query = "";
-    private final List<Int2ObjectOpenHashMap<IndexSet>> searchCache = new ArrayList<>();
+    private final IndexCache searchCache =
+            new IndexCache(
+                    new IndexCache.Loader() {
+                        @Override
+                        public IndexSet load(int key, int offset) {
+                            return keyToCharNode.get(key).match(query, offset, partial);
+                        }
+                    });
 
     private final CodepointTrie.Guide guide =
             new CodepointTrie.Guide() {
@@ -166,44 +175,33 @@ public final class PreciseSearcher<T> implements Searcher<T> {
      * Cached IndexSet for phonetic {@code key} at query {@code offset}.
      */
     IndexSet get(int key, int offset) {
-        while (searchCache.size() <= offset) searchCache.add(null);
-        Int2ObjectOpenHashMap<IndexSet> layer = searchCache.get(offset);
-        if (layer == null) {
-            layer = new Int2ObjectOpenHashMap<>();
-            searchCache.set(offset, layer);
-        }
-        IndexSet cached = layer.get(key);
-        if (cached != null) return cached;
-        CharNode node = keyToCharNode.get(key);
-        IndexSet result = node.match(query, offset, partial);
-        layer.put(key, result);
-        return result;
+        return searchCache.get(key, offset);
     }
 
     /**
      * Walk the remaining name suffix from pool offset {@code start} against query from {@code
-     * qoff}.
+     * qoff}, through the same backtracking kernel as every other match path.
      */
     boolean check(int qoff, int start) {
-        if (qoff == query.length()) return partial || end(start);
-        if (end(start)) return false;
-        IndexSet s = get(keyPool.getInt(start), qoff);
-        if (end(start + 1)) {
-            return s.get(query.length() - qoff);
-        }
-        int v = s.value();
-        int i = 0;
-        while (v != 0) {
-            if ((v & 0x1) == 0x1 && check(qoff + i, start + 1)) return true;
-            v >>= 1;
-            i++;
-        }
-        return false;
+        return Backtrack.run(poolSource, start, query, qoff, partial);
     }
 
     private boolean end(int i) {
         return i >= keyPool.size() || keyPool.getInt(i) == 0;
     }
+
+    private final Backtrack.Source poolSource =
+            new Backtrack.Source() {
+                @Override
+                public boolean end(int pos) {
+                    return PreciseSearcher.this.end(pos);
+                }
+
+                @Override
+                public IndexSet matchAt(int pos, int queryOff) {
+                    return get(keyPool.getInt(pos), queryOff);
+                }
+            };
 
     @Override
     public Options options() {

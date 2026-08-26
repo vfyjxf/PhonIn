@@ -4,9 +4,6 @@ import dev.vfyjxf.phonin.Options;
 import dev.vfyjxf.phonin.PolyphoneMode;
 import dev.vfyjxf.phonin.core.elements.CharNode;
 import dev.vfyjxf.phonin.core.util.IndexSet;
-import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * A per-query match accelerator: memoizes each codepoint's {@link IndexSet} (the query-lengths its
@@ -45,11 +42,17 @@ public final class Accelerator {
     private boolean partial;
     private String query = "";
 
-    // One map per query offset: codepoint -> the cached IndexSet for CharNode.match at that offset.
-    // A fastutil primitive map so the hot-path get/put do not box the codepoint to Integer -- the
-    // trie calls acc.get once per child node visited, so this stays a tight, allocation-free
-    // lookup.
-    private final List<Int2ObjectOpenHashMap<IndexSet>> cache = new ArrayList<>();
+    // Memoizes the IndexSet for CharNode.match per codepoint+offset. A fastutil primitive map under
+    // the hood so the hot-path get/put do not box the codepoint to Integer -- the trie calls
+    // acc.get once per child node visited, so this stays a tight, allocation-free lookup.
+    private final IndexCache cache =
+            new IndexCache(
+                    new IndexCache.Loader() {
+                        @Override
+                        public IndexSet load(int key, int offset) {
+                            return context.charNode(key).match(query, offset, partial);
+                        }
+                    });
 
     private final PoolSource poolSource = new PoolSource();
     private final ArraySource arraySource = new ArraySource();
@@ -98,18 +101,7 @@ public final class Accelerator {
      * The cached set of query-lengths {@code codepoint} can consume starting at {@code offset}.
      */
     public IndexSet get(int codepoint, int offset) {
-        while (cache.size() <= offset) cache.add(null);
-        Int2ObjectOpenHashMap<IndexSet> layer = cache.get(offset);
-        if (layer == null) {
-            layer = new Int2ObjectOpenHashMap<>();
-            cache.set(offset, layer);
-        }
-        IndexSet ret = layer.get(codepoint);
-        if (ret == null) {
-            ret = context.charNode(codepoint).match(query, offset, partial);
-            layer.put(codepoint, ret);
-        }
-        return ret;
+        return cache.get(codepoint, offset);
     }
 
     /**

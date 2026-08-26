@@ -62,7 +62,8 @@ public final class PolyphoneTables {
      * {@code source} is written into the optional provenance column.
      */
     public static void save(PolyphoneTable table, Path path, String source) throws IOException {
-        Files.createDirectories(path.getParent());
+        Path parent = path.getParent();
+        if (parent != null) Files.createDirectories(parent);
         try (BufferedWriter w =
                 new BufferedWriter(
                         new OutputStreamWriter(
