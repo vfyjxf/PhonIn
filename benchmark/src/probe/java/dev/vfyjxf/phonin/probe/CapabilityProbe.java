@@ -1,14 +1,15 @@
-package dev.vfyjxf.phonin.core;
+package dev.vfyjxf.phonin.probe;
 
 import dev.vfyjxf.phonin.AbbrevPolicy;
 import dev.vfyjxf.phonin.Options;
 import dev.vfyjxf.phonin.PhoneticSystem;
+import dev.vfyjxf.phonin.core.PhonIn;
 import dev.vfyjxf.phonin.core.fuzzy.FuzzyRules;
 
 /**
  * Ad-hoc capability probe (not a unit test): prints whether the engine matches a matrix of (text,
  * query, Options) — documents the 简拼 (full-initial) semantics and its composition with fuzzy. Run
- * via {@code java -cp ... dev.vfyjxf.phonin.CapabilityProbe}.
+ * via {@code java -cp ... dev.vfyjxf.phonin.probe.CapabilityProbe}.
  */
 public class CapabilityProbe {
 

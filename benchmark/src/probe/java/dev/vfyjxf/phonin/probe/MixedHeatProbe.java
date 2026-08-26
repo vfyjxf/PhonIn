@@ -1,7 +1,8 @@
-package dev.vfyjxf.phonin.core;
+package dev.vfyjxf.phonin.probe;
 
 import dev.vfyjxf.phonin.MatchMode;
 import dev.vfyjxf.phonin.Options;
+import dev.vfyjxf.phonin.core.PhonIn;
 import dev.vfyjxf.phonin.core.search.Searchers;
 import dev.vfyjxf.phonin.search.Searcher;
 

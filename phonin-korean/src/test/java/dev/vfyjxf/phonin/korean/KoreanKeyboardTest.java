@@ -1,12 +1,12 @@
-package dev.vfyjxf.phonin.core;
+package dev.vfyjxf.phonin.korean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.vfyjxf.phonin.MatchMode;
 import dev.vfyjxf.phonin.Options;
 import dev.vfyjxf.phonin.PhoneticSystem;
-import dev.vfyjxf.phonin.korean.KoreanKeyboard;
-import dev.vfyjxf.phonin.korean.KoreanOptions;
+import dev.vfyjxf.phonin.core.ByBlockRouter;
+import dev.vfyjxf.phonin.core.PhonIn;
 import org.junit.jupiter.api.Test;
 
 /**

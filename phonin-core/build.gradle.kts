@@ -82,21 +82,9 @@ tasks.test {
     val sample = (System.getProperty("phonin.case.sample")
             ?: System.getenv("PHONIN_CASE_SAMPLE") ?: "0.01").toDoubleOrNull() ?: 0.01
     systemProperty("phonin.case.sample", sample.toString())
-    // Bridge the perf-survey flag to the test JVM (PerfBenchmarkTest is skipped unless set).
-    systemProperty("phonin.bench", System.getProperty("phonin.bench", "false"))
     // The generated corpus is gitignored and huge (~860MB): stream it from the source dir
     // instead of copying it through processTestResources. Absent -> CaseRunnerTest skips it.
     classpath += files(rootProject.file("phonin-data/src/main/resources"))
-    // Allow the JSONL case streaming test + the 1M-name huge-scale benchmark enough memory.
+    // Allow the JSONL case streaming test enough memory.
     jvmArgs("-Xmx4g")
-}
-
-// Emit the test runtime classpath to a file so HeapProbe can be run directly with `java -cp`
-// (for JProfiler heap analysis). Run: ./gradlew :phonin-core:printTestClasspath
-tasks.register("printTestClasspath") {
-    doLast {
-        val cp = sourceSets.test.get().runtimeClasspath.asPath
-        file("build/test.classpath").writeText(cp)
-        println("wrote build/test.classpath")
-    }
 }

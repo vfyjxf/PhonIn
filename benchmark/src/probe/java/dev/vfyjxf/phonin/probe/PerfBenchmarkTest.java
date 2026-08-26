@@ -1,4 +1,4 @@
-package dev.vfyjxf.phonin.core;
+package dev.vfyjxf.phonin.probe;
 
 import dev.vfyjxf.phonin.AbbrevPolicy;
 import dev.vfyjxf.phonin.MatchMode;
@@ -6,6 +6,8 @@ import dev.vfyjxf.phonin.Options;
 import dev.vfyjxf.phonin.PhoneticSystem;
 import dev.vfyjxf.phonin.ToneConvention;
 import dev.vfyjxf.phonin.TonePolicy;
+import dev.vfyjxf.phonin.core.AcceleratedQuery;
+import dev.vfyjxf.phonin.core.PhonIn;
 import dev.vfyjxf.phonin.core.fuzzy.FuzzyRules;
 import dev.vfyjxf.phonin.core.search.Searchers;
 import dev.vfyjxf.phonin.mandarin.MandarinOptions;
@@ -27,7 +29,7 @@ import org.junit.jupiter.api.Test;
  * A performance + memory survey of the engine, gated behind {@code -Dphonin.bench=true} so it does
  * NOT run as part of {@code ./gradlew check}. Run with:
  *
- * <p>{@code ./gradlew :phonin-core:test --tests dev.vfyjxf.phonin.PerfBenchmarkTest
+ * <p>{@code ./gradlew :benchmark:test --tests dev.vfyjxf.phonin.probe.PerfBenchmarkTest
  * -Dphonin.bench=true}
  *
  * <p>Parts:
