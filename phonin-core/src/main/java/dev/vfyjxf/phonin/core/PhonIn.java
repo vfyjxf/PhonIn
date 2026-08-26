@@ -1,15 +1,15 @@
 package dev.vfyjxf.phonin.core;
 
-import dev.vfyjxf.phonin.Codepoints;
+import dev.vfyjxf.phonin.MatchMode;
 import dev.vfyjxf.phonin.Options;
 import dev.vfyjxf.phonin.PhoneticSystem;
 import dev.vfyjxf.phonin.core.match.Accelerator;
 import dev.vfyjxf.phonin.core.match.MatchContext;
 import dev.vfyjxf.phonin.core.match.Matcher;
 import dev.vfyjxf.phonin.core.search.Searchers;
+import dev.vfyjxf.phonin.core.util.Codepoints;
 import dev.vfyjxf.phonin.data.PhonInData;
 import dev.vfyjxf.phonin.search.Searcher;
-import dev.vfyjxf.phonin.search.SearcherLogic;
 
 /**
  * Entry point. A {@code PhonIn} instance carries a {@link PhonInData} loader; every match call
@@ -102,7 +102,7 @@ public final class PhonIn {
     public AcceleratedQuery compile(String query, Options options) {
         data.loadForOptions(options);
         Accelerator acc = new Accelerator(options, true);
-        acc.search(options.keyboard().normalizeQuery(query));
+        acc.bind(options.keyboard().normalizeQuery(query));
         return new AcceleratedQuery(acc);
     }
 
@@ -123,9 +123,9 @@ public final class PhonIn {
      * returned searcher self-tunes to the index size; use {@link Searchers} directly to pick a
      * specific implementation.
      */
-    public <T> Searcher<T> searcher(SearcherLogic logic, Options options) {
+    public <T> Searcher<T> searcher(MatchMode mode, Options options) {
         data.loadForOptions(options);
-        return Searchers.best(logic, options);
+        return Searchers.best(mode, options);
     }
 
     public PhonInData data() {

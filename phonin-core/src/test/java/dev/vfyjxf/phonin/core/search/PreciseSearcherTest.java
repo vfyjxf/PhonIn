@@ -2,13 +2,13 @@ package dev.vfyjxf.phonin.core.search;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.vfyjxf.phonin.MatchMode;
 import dev.vfyjxf.phonin.Options;
 import dev.vfyjxf.phonin.PhoneticSystem;
 import dev.vfyjxf.phonin.PolyphoneMode;
 import dev.vfyjxf.phonin.PolyphoneTable;
 import dev.vfyjxf.phonin.core.PhonIn;
 import dev.vfyjxf.phonin.data.PhonInData;
-import dev.vfyjxf.phonin.search.SearcherLogic;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Random;
 import java.util.Set;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -24,8 +25,8 @@ import org.junit.jupiter.api.TestInstance;
 /**
  * Correctness + performance tests for {@link PreciseSearcher}. Correctness is validated by
  * cross-checking every search result against the direct API ({@link PhonIn#contains}); performance
- * is sanity-checked against {@link TreeSearcher} in OFF mode and {@link LinearSearcher} in PRECISE
- * mode.
+ * is sanity-checked against {@link TreeSearcher} in OFF mode and a direct-Matcher linear scan in
+ * PRECISE mode (under the bench flag).
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @DisplayName("PreciseSearcher")
@@ -78,7 +79,7 @@ class PreciseSearcherTest {
     @Test
     @DisplayName("PRECISE searcher rejects wrong reading for covered polyphone")
     void preciseRejectsWrongReading() {
-        PreciseSearcher<String> s = new PreciseSearcher<>(SearcherLogic.CONTAIN, preciseOpts());
+        PreciseSearcher<String> s = new PreciseSearcher<>(MatchMode.CONTAINS, preciseOpts());
         s.put("银行", "bank");
         s.put("一行", "row");
         assertThat(s.search("yinhang")).containsExactly("bank");
@@ -90,7 +91,7 @@ class PreciseSearcherTest {
     @Test
     @DisplayName("PRECISE searcher accepts correct readings")
     void preciseAcceptsCorrectReadings() {
-        PreciseSearcher<String> s = new PreciseSearcher<>(SearcherLogic.CONTAIN, preciseOpts());
+        PreciseSearcher<String> s = new PreciseSearcher<>(MatchMode.CONTAINS, preciseOpts());
         s.put("银行", "bank");
         s.put("一行", "row");
         s.put("重要", "important");
@@ -104,7 +105,7 @@ class PreciseSearcherTest {
     @Test
     @DisplayName("红石: gongdan does not match in PRECISE, does in OFF")
     void redstoneDisambiguation() {
-        PreciseSearcher<String> s = new PreciseSearcher<>(SearcherLogic.CONTAIN, preciseOpts());
+        PreciseSearcher<String> s = new PreciseSearcher<>(MatchMode.CONTAINS, preciseOpts());
         s.put("红石", "redstone");
         s.put("红石粉", "redstone-dust");
         assertThat(s.search("hongshi")).containsExactlyInAnyOrder("redstone", "redstone-dust");
@@ -118,7 +119,7 @@ class PreciseSearcherTest {
     @DisplayName("Uncovered polyphone chars still accept all readings")
     void uncoveredPolyphoneAcceptsAll() {
         // 长 is polyphone (chang/zhang) but not in our table → all readings accepted
-        PreciseSearcher<String> s = new PreciseSearcher<>(SearcherLogic.CONTAIN, preciseOpts());
+        PreciseSearcher<String> s = new PreciseSearcher<>(MatchMode.CONTAINS, preciseOpts());
         s.put("长城", "great-wall");
         assertThat(s.search("changcheng")).containsExactly("great-wall");
         assertThat(s.search("zhangcheng")).containsExactly("great-wall");
@@ -127,7 +128,7 @@ class PreciseSearcherTest {
     @Test
     @DisplayName("BEGIN logic: prefix match with PRECISE")
     void beginLogic() {
-        PreciseSearcher<String> s = new PreciseSearcher<>(SearcherLogic.BEGIN, preciseOpts());
+        PreciseSearcher<String> s = new PreciseSearcher<>(MatchMode.BEGINS, preciseOpts());
         s.put("银行大楼", "bank-building");
         s.put("一行代码", "line-of-code");
         assertThat(s.search("yinhang")).containsExactly("bank-building");
@@ -138,7 +139,7 @@ class PreciseSearcherTest {
     @Test
     @DisplayName("EQUAL logic: exact match with PRECISE")
     void equalLogic() {
-        PreciseSearcher<String> s = new PreciseSearcher<>(SearcherLogic.EQUAL, preciseOpts());
+        PreciseSearcher<String> s = new PreciseSearcher<>(MatchMode.EXACT, preciseOpts());
         s.put("银行", "bank");
         s.put("一行", "row");
         assertThat(s.search("yinhang")).containsExactly("bank");
@@ -184,7 +185,7 @@ class PreciseSearcherTest {
                         "yin",
                         "yi");
 
-        PreciseSearcher<String> s = new PreciseSearcher<>(SearcherLogic.CONTAIN, preciseOpts());
+        PreciseSearcher<String> s = new PreciseSearcher<>(MatchMode.CONTAINS, preciseOpts());
         for (int i = 0; i < names.size(); i++) {
             s.put(names.get(i), "n" + i);
         }
@@ -209,7 +210,7 @@ class PreciseSearcherTest {
         List<String> queries =
                 Arrays.asList("yin", "yixing", "yinhang", "hong", "hongshi", "chang");
 
-        PreciseSearcher<String> s = new PreciseSearcher<>(SearcherLogic.BEGIN, preciseOpts());
+        PreciseSearcher<String> s = new PreciseSearcher<>(MatchMode.BEGINS, preciseOpts());
         for (int i = 0; i < names.size(); i++) {
             s.put(names.get(i), "n" + i);
         }
@@ -228,11 +229,14 @@ class PreciseSearcherTest {
     }
 
     //endregion
-    //region performance: PreciseSearcher vs LinearSearcher
+    //region performance: PreciseSearcher vs direct-Matcher linear scan
 
     @Test
-    @DisplayName("Performance: PreciseSearcher faster than LinearSearcher on large index")
+    @DisplayName("Performance: PreciseSearcher faster than linear Matcher scan (bench flag)")
     void preciseFasterThanLinear() {
+        // Wall-clock comparison — environment-dependent, so only run under -Dphonin.bench=true.
+        Assumptions.assumeTrue(Boolean.getBoolean("phonin.bench"), "set -Dphonin.bench=true");
+
         // Build a synthetic large index: ~2000 names with polyphone chars
         List<String> names = new ArrayList<>();
         Random rng = new Random(42);
@@ -250,54 +254,63 @@ class PreciseSearcherTest {
         List<String> queries =
                 Arrays.asList("yinhang", "yixing", "hongshi", "zhongyao", "gongdan", "chang");
 
-        // Build both searchers with same PRECISE options
         Options on = preciseOpts();
-        PreciseSearcher<String> precise = new PreciseSearcher<>(SearcherLogic.CONTAIN, on);
-        LinearSearcher<String> linear = new LinearSearcher<>(SearcherLogic.CONTAIN, on);
+        PreciseSearcher<String> precise = new PreciseSearcher<>(MatchMode.CONTAINS, on);
         for (int i = 0; i < names.size(); i++) {
             precise.put(names.get(i), "n" + i);
-            linear.put(names.get(i), "n" + i);
         }
 
         // Warm up
         for (String q : queries) {
             precise.search(q);
-            linear.search(q);
+            for (String n : names) phonIn.contains(n, q, on);
         }
 
         // Verify identical results first
         for (String q : queries) {
             assertThat(precise.search(q))
                     .as("results match for '%s'", q)
-                    .isEqualTo(linear.search(q));
+                    .containsExactlyInAnyOrderElementsOf(linearScan(names, q, on));
         }
 
         // Benchmark PreciseSearcher
         long t0 = System.nanoTime();
-        int preciseIterations = 100;
-        for (int iter = 0; iter < preciseIterations; iter++) {
+        int iterations = 100;
+        for (int iter = 0; iter < iterations; iter++) {
             for (String q : queries) {
                 precise.search(q);
             }
         }
         long preciseTime = System.nanoTime() - t0;
 
-        // Benchmark LinearSearcher
+        // Benchmark the direct-Matcher linear scan
         long t1 = System.nanoTime();
-        for (int iter = 0; iter < preciseIterations; iter++) {
+        for (int iter = 0; iter < iterations; iter++) {
             for (String q : queries) {
-                linear.search(q);
+                linearScan(names, q, on);
             }
         }
         long linearTime = System.nanoTime() - t1;
 
         // PreciseSearcher should be faster (trie pruning + cache). We assert it's at least
-        // not slower, and typically significantly faster. Allow some margin for JIT noise.
+        // not slower. Allow some margin for JIT noise.
         assertThat(preciseTime)
                 .as(
-                        "PreciseSearcher (%d ns) should be faster than LinearSearcher (%d ns)",
+                        "PreciseSearcher (%d ns) should be faster than the linear scan (%d ns)",
                         preciseTime, linearTime)
                 .isLessThanOrEqualTo(linearTime);
+    }
+
+    /**
+     * The correctness/perf oracle for cross-checking: one direct {@code PhonIn.contains} call per
+     * name, preserving insertion order.
+     */
+    private List<String> linearScan(List<String> names, String query, Options on) {
+        List<String> hits = new ArrayList<>();
+        for (String n : names) {
+            if (phonIn.contains(n, query, on)) hits.add(n);
+        }
+        return hits;
     }
     //endregion
 }

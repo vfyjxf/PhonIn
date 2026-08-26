@@ -1,9 +1,9 @@
 package dev.vfyjxf.phonin.core.search;
 
+import dev.vfyjxf.phonin.MatchMode;
 import dev.vfyjxf.phonin.Options;
 import dev.vfyjxf.phonin.core.match.Accelerator;
 import dev.vfyjxf.phonin.search.Searcher;
-import dev.vfyjxf.phonin.search.SearcherLogic;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
@@ -19,22 +19,22 @@ import java.util.function.Predicate;
  */
 public final class SimpleSearcher<T> implements Searcher<T> {
 
-    private final SearcherLogic logic;
+    private final MatchMode mode;
     private final Options options;
     private final Accelerator acc;
     private final List<int[]> names = new ArrayList<>();
     private final List<T> objs = new ArrayList<>();
 
-    private final Predicate<int[]> tester; // dispatches on logic, avoids a per-name switch
+    private final Predicate<int[]> tester; // dispatches on mode, avoids a per-name switch
 
-    public SimpleSearcher(SearcherLogic logic, Options options) {
-        this.logic = logic;
+    public SimpleSearcher(MatchMode mode, Options options) {
+        this.mode = mode;
         this.options = options;
-        this.acc = new Accelerator(options, logic.partial);
+        this.acc = new Accelerator(options, mode != MatchMode.EXACT);
         this.tester =
-                logic == SearcherLogic.BEGIN
+                mode == MatchMode.BEGINS
                         ? acc::begins
-                        : logic == SearcherLogic.EQUAL ? acc::matches : acc::contains;
+                        : mode == MatchMode.EXACT ? acc::matches : acc::contains;
     }
 
     @Override
@@ -45,7 +45,7 @@ public final class SimpleSearcher<T> implements Searcher<T> {
 
     @Override
     public List<T> search(String query) {
-        acc.search(options.keyboard().normalizeQuery(query));
+        acc.bind(options.keyboard().normalizeQuery(query));
         List<T> ret = new ArrayList<>();
         for (int i = 0; i < objs.size(); i++) {
             if (tester.test(names.get(i))) ret.add(objs.get(i));
@@ -59,8 +59,8 @@ public final class SimpleSearcher<T> implements Searcher<T> {
     }
 
     @Override
-    public SearcherLogic logic() {
-        return logic;
+    public MatchMode mode() {
+        return mode;
     }
 
     public int size() {

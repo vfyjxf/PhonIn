@@ -1,8 +1,8 @@
 package dev.vfyjxf.phonin.core;
 
-import dev.vfyjxf.phonin.Codepoints;
 import dev.vfyjxf.phonin.Options;
 import dev.vfyjxf.phonin.core.match.Accelerator;
+import dev.vfyjxf.phonin.core.util.Codepoints;
 
 /**
  * A query pre-compiled for the "many texts, one query" pattern (live filtering a list as the user

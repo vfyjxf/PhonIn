@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dev.vfyjxf.phonin.AbbrevPolicy;
 import dev.vfyjxf.phonin.CodepointRouter;
+import dev.vfyjxf.phonin.MatchMode;
 import dev.vfyjxf.phonin.Options;
 import dev.vfyjxf.phonin.PhoneticSystem;
 import dev.vfyjxf.phonin.PolyphoneMode;
@@ -13,7 +14,6 @@ import dev.vfyjxf.phonin.core.fuzzy.FuzzyRules;
 import dev.vfyjxf.phonin.core.search.PreciseSearcher;
 import dev.vfyjxf.phonin.data.PolyphoneTables;
 import dev.vfyjxf.phonin.search.Searcher;
-import dev.vfyjxf.phonin.search.SearcherLogic;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -279,7 +279,7 @@ class PolyphoneTest {
     void searcherAcceptsPreciseViaPreciseSearcher() {
         Options on = precise(table);
         // searcher() returns a PreciseSearcher (trie-based, PRECISE-capable) for PRECISE mode.
-        Searcher<String> s = phonIn.searcher(SearcherLogic.CONTAIN, on);
+        Searcher<String> s = phonIn.searcher(MatchMode.CONTAINS, on);
         assertThat(s).isInstanceOf(PreciseSearcher.class);
         s.put("银行", "bank");
         s.put("一行", "row");

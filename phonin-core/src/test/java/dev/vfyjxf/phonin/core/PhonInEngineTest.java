@@ -22,9 +22,9 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Focused unit tests for the matching engine itself: the branches the case-corpus test does not
- * reach — {@link MatchMode#BEGINS}/{@link MatchMode#EXACT}, abbreviation (sequence), {@link
- * IndexSet}'s bitmap ops, {@link ToneConvention}, and the model holders. These pin the engine's
- * behaviour on crafted inputs and lift coverage above the JaCoCo gate.
+ * reach — {@link MatchMode#BEGINS}/{@link MatchMode#EXACT}, abbreviation, {@link IndexSet}'s
+ * bitmap ops, {@link ToneConvention}, and the model holders. These pin the engine's behaviour on
+ * crafted inputs and lift coverage above the JaCoCo gate.
  */
 class PhonInEngineTest {
 
@@ -62,7 +62,7 @@ class PhonInEngineTest {
     @Test
     void abbreviationMatchesInitials() {
         Options o = Options.builder(PhoneticSystem.mandarin).abbrev(AbbrevPolicy.INITIALS).build();
-        assertThat(o.sequence()).isTrue();
+        assertThat(o.abbrevActive()).isTrue();
         // 简拼 = full pinyin initial: 中=zh, 国=g -> "zhg". zh/ch/sh stay 2 chars (low collision),
         // distinct from z-initial syllables like 资(zi)=z.
         assertThat(phonIn.contains("中国", "zhg", o)).isTrue();
@@ -78,7 +78,7 @@ class PhonInEngineTest {
         assertThat(phonIn.contains("中国", "zg", fuzzy)).isTrue();
         // abbreviation is ignored for systems that don't support it
         Options ko = Options.builder(PhoneticSystem.korean).abbrev(AbbrevPolicy.INITIALS).build();
-        assertThat(ko.sequence()).isFalse();
+        assertThat(ko.abbrevActive()).isFalse();
     }
 
     @Test
@@ -125,7 +125,7 @@ class PhonInEngineTest {
                 MandarinOptions.shuangpin("flypy").toBuilder()
                         .abbrev(AbbrevPolicy.INITIALS)
                         .build();
-        assertThat(spAbbrev.sequence()).isTrue();
+        assertThat(spAbbrev.abbrevActive()).isTrue();
         assertThat(phonIn.contains("中国", "vg", spAbbrev)).isTrue();
         assertThat(phonIn.contains("中国", "zg", spAbbrev)).isFalse();
 

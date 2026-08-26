@@ -1,11 +1,11 @@
 package dev.vfyjxf.phonin.bench;
 
+import dev.vfyjxf.phonin.MatchMode;
 import dev.vfyjxf.phonin.Options;
 import dev.vfyjxf.phonin.PhoneticSystem;
 import dev.vfyjxf.phonin.core.PhonIn;
 import dev.vfyjxf.phonin.core.search.Searchers;
 import dev.vfyjxf.phonin.search.Searcher;
-import dev.vfyjxf.phonin.search.SearcherLogic;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.Arrays;
@@ -40,7 +40,7 @@ public class TreeSearchBench {
     public void setup() throws Exception {
         PhonIn phonIn = PhonIn.create(PhoneticSystem.mandarin);
         Options options = Options.mandarinQuanpin();
-        searcher = Searchers.tree(SearcherLogic.CONTAIN, options);
+        searcher = Searchers.tree(MatchMode.CONTAINS, options);
         String dataPath = System.getProperty("phonin.bench.treeData");
         List<String> lines;
         if (dataPath != null && !dataPath.isEmpty()) {

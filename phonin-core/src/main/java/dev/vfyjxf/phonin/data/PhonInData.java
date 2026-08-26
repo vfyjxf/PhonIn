@@ -1,13 +1,12 @@
 package dev.vfyjxf.phonin.data;
 
-import dev.vfyjxf.phonin.Codepoints;
 import dev.vfyjxf.phonin.Options;
 import dev.vfyjxf.phonin.PhoneticSystem;
+import dev.vfyjxf.phonin.core.util.Codepoints;
 import dev.vfyjxf.phonin.core.util.Resources;
 import dev.vfyjxf.phonin.model.CharEntry;
+import dev.vfyjxf.phonin.model.CharTable;
 import dev.vfyjxf.phonin.model.Reading;
-import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
-import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -16,10 +15,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Loads raw {@code *-char.tsv} data from the classpath into {@link PhoneticSystem} instances. The
@@ -28,15 +27,18 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>By default nothing is loaded. Call {@link #load(PhoneticSystem...)} or {@link
  * #loadForOptions(Options)} to load the systems you need. Re-loading is a no-op for already-loaded
- * systems. A system's table is swapped in atomically, so a matcher running concurrently with a
- * (re)load sees either the old or the new table, never a half-built one.
+ * systems <em>of this loader instance</em>; tracking is by object identity, so a same-named but
+ * distinct system instance still gets its own data.
+ *
+ * <p>A system's table is swapped in atomically ({@link PhoneticSystem#replaceData(CharTable)}), so
+ * a matcher running concurrently with a (re)load sees either the old or the new table, never a
+ * half-built one.
  */
 public final class PhonInData {
 
     private static final String RAW_BASE = "phonin/raw/";
 
-    private final Set<PhoneticSystem> loaded =
-            Collections.newSetFromMap(new ConcurrentHashMap<PhoneticSystem, Boolean>());
+    private final Set<PhoneticSystem> loaded = Collections.newSetFromMap(new IdentityHashMap<>());
 
     private PhonInData() {}
 
@@ -62,7 +64,7 @@ public final class PhonInData {
     /**
      * Load the system(s) referenced by {@code options}. Safe to call repeatedly.
      */
-    public void loadForOptions(Options options) {
+    public synchronized void loadForOptions(Options options) {
         if (options.system() != null) {
             if (loaded.contains(options.system())) return;
             load(options.system());
@@ -87,9 +89,9 @@ public final class PhonInData {
         }
     }
 
-    private static Int2ObjectMap<CharEntry> readCharTable(PhoneticSystem system, InputStream in)
+    private static CharTable readCharTable(PhoneticSystem system, InputStream in)
             throws IOException {
-        Int2ObjectMap<CharEntry> table = new Int2ObjectOpenHashMap<>();
+        CharTable.Builder table = CharTable.builder();
         try (BufferedReader r =
                 new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
             // Canonicalize repeated normalized/syllable strings within this table to avoid
@@ -113,11 +115,11 @@ public final class PhonInData {
                     readings.add(new Reading(system, norm, syllable));
                 }
                 if (!readings.isEmpty()) {
-                    table.put(cp, new CharEntry(cp, readings));
+                    table.put(new CharEntry(cp, readings));
                 }
             }
         }
-        return table;
+        return table.build();
     }
 
     private static String canonical(Map<String, String> pool, String s) {

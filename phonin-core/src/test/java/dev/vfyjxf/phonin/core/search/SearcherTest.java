@@ -3,6 +3,7 @@ package dev.vfyjxf.phonin.core.search;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.vfyjxf.phonin.AbbrevPolicy;
+import dev.vfyjxf.phonin.MatchMode;
 import dev.vfyjxf.phonin.Options;
 import dev.vfyjxf.phonin.PhoneticSystem;
 import dev.vfyjxf.phonin.ToneConvention;
@@ -12,7 +13,6 @@ import dev.vfyjxf.phonin.mandarin.MandarinOptions;
 import dev.vfyjxf.phonin.model.CharEntry;
 import dev.vfyjxf.phonin.model.Reading;
 import dev.vfyjxf.phonin.search.Searcher;
-import dev.vfyjxf.phonin.search.SearcherLogic;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashSet;
@@ -23,7 +23,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * A {@link Searcher} is an optimization, not a semantic change: its results must equal the direct
- * {@link dev.vfyjxf.phonin.Matcher} over the same names + {@link Options} + {@link SearcherLogic}.
+ * {@link dev.vfyjxf.phonin.Matcher} over the same names + {@link Options} + {@link MatchMode}.
  * Both {@link SimpleSearcher} and {@link TreeSearcher} are held to this invariant, and to each
  * other, across logics, systems, fuzzy, shuangpin, and abbreviation — and at index sizes large
  * enough to force the trie's {@code NDense}→{@code NSlice}→{@code NMap} self-tuning.
@@ -54,7 +54,7 @@ class SearcherTest {
 
     @Test
     void preciseContain() {
-        SimpleSearcher<String> s = index(NAMES, SearcherLogic.CONTAIN, Options.mandarinQuanpin());
+        SimpleSearcher<String> s = index(NAMES, MatchMode.CONTAINS, Options.mandarinQuanpin());
         assertThat(s.search("zhong")).containsExactlyInAnyOrder("中国", "中华", "中心");
         assertThat(s.search("guo")).containsExactlyInAnyOrder("中国", "美国", "国王");
         assertThat(s.search("hua")).containsExactlyInAnyOrder("中华");
@@ -65,17 +65,17 @@ class SearcherTest {
     void beginMatchesDirect() {
         Options o = Options.mandarinQuanpin();
         // BEGIN: query must match from the start of a name.
-        SimpleSearcher<String> s = index(NAMES, SearcherLogic.BEGIN, o);
+        SimpleSearcher<String> s = index(NAMES, MatchMode.BEGINS, o);
         assertThat(s.search("zhong")).containsExactlyInAnyOrder("中国", "中华", "中心");
         assertThat(s.search("guo")).containsExactlyInAnyOrder("国王"); // 中国/美国 do not begin with 国
         assertThat(new TreeSet<>(s.search("zhong")))
-                .isEqualTo(direct(NAMES, "zhong", o, SearcherLogic.BEGIN));
+                .isEqualTo(direct(NAMES, "zhong", o, MatchMode.BEGINS));
     }
 
     @Test
     void equalMatchesDirect() {
         Options o = Options.mandarinQuanpin();
-        SimpleSearcher<String> s = index(NAMES, SearcherLogic.EQUAL, o);
+        SimpleSearcher<String> s = index(NAMES, MatchMode.EXACT, o);
         assertThat(s.search("zhongguo")).containsExactlyInAnyOrder("中国");
         assertThat(s.search("zhonghua")).containsExactlyInAnyOrder("中华");
         assertThat(s.search("zhong")).isEmpty(); // not a whole-word match
@@ -85,17 +85,17 @@ class SearcherTest {
     void fuzzyAndShuangpinAndAbbrev() {
         Options fuzzy =
                 Options.builder(PhoneticSystem.mandarin).addFuzzy(FuzzyRules.fuzzyZhZ).build();
-        assertBothEqualDirect(NAMES, fuzzy, SearcherLogic.CONTAIN, new String[] {"zong", "zhong"});
+        assertBothEqualDirect(NAMES, fuzzy, MatchMode.CONTAINS, new String[] {"zong", "zhong"});
 
         Options sp = MandarinOptions.shuangpin("flypy");
-        assertBothEqualDirect(NAMES, sp, SearcherLogic.CONTAIN, new String[] {"vs", "go"});
+        assertBothEqualDirect(NAMES, sp, MatchMode.CONTAINS, new String[] {"vs", "go"});
 
         Options abbrev =
                 Options.builder(PhoneticSystem.mandarin).abbrev(AbbrevPolicy.INITIALS).build();
         // 简拼 = full pinyin initial per syllable (中=zh, 山=sh, 国=g, 美=m, …): zh/ch/sh stay 2 chars,
         // so they don't collide with z/c/s initials. Tree/Simple still == direct matcher.
         assertBothEqualDirect(
-                NAMES, abbrev, SearcherLogic.CONTAIN, new String[] {"zhg", "shs", "mg", "gw"});
+                NAMES, abbrev, MatchMode.CONTAINS, new String[] {"zhg", "shs", "mg", "gw"});
         // Tightened (中 needs "zh", not bare 'z') + fuzzy composition (z/zh is the fuzzy layer):
         assertThat(phonIn.contains("中国", "zhg", abbrev)).isTrue();
         assertThat(phonIn.contains("中国", "zg", abbrev)).isFalse();
@@ -121,10 +121,10 @@ class SearcherTest {
         assertBothEqualDirect(
                 names,
                 o,
-                SearcherLogic.CONTAIN,
+                MatchMode.CONTAINS,
                 new String[] {"zhong", "guo", "da", "a", "z", "qqqx"});
-        assertBothEqualDirect(names, o, SearcherLogic.BEGIN, new String[] {"zhong", "a", "da"});
-        assertBothEqualDirect(names, o, SearcherLogic.EQUAL, new String[] {"zhongguo", "a"});
+        assertBothEqualDirect(names, o, MatchMode.BEGINS, new String[] {"zhong", "a", "da"});
+        assertBothEqualDirect(names, o, MatchMode.EXACT, new String[] {"zhongguo", "a"});
     }
 
     /**
@@ -146,8 +146,8 @@ class SearcherTest {
         assertThat(name.codePointCount(0, name.length())).isEqualTo(1);
 
         List<Searcher<String>> searchers = new ArrayList<>();
-        searchers.add(new SimpleSearcher<>(SearcherLogic.CONTAIN, o));
-        searchers.add(new TreeSearcher<>(SearcherLogic.CONTAIN, o));
+        searchers.add(new SimpleSearcher<>(MatchMode.CONTAINS, o));
+        searchers.add(new TreeSearcher<>(MatchMode.CONTAINS, o));
         for (Searcher<String> sr : searchers) {
             sr.put(name, name);
             assertThat(sr.search("long")).containsExactlyInAnyOrder(name);
@@ -182,10 +182,9 @@ class SearcherTest {
         }
         assertThat(names.size()).isGreaterThan(128);
 
-        assertBothEqualDirect(
-                names, o, SearcherLogic.CONTAIN, new String[] {"s0", "s1", "s7", "x"});
-        assertBothEqualDirect(names, o, SearcherLogic.BEGIN, new String[] {"s0", "s7"});
-        assertBothEqualDirect(names, o, SearcherLogic.EQUAL, new String[] {"s0s0s0"});
+        assertBothEqualDirect(names, o, MatchMode.CONTAINS, new String[] {"s0", "s1", "s7", "x"});
+        assertBothEqualDirect(names, o, MatchMode.BEGINS, new String[] {"s0", "s7"});
+        assertBothEqualDirect(names, o, MatchMode.EXACT, new String[] {"s0s0s0"});
     }
 
     @Test
@@ -196,8 +195,8 @@ class SearcherTest {
         names.add(""); // empty name
         names.add("中国");
         // empty query matches every non-empty name for CONTAIN/BEGIN; EQUAL only the empty name.
-        assertBothEqualDirect(names, o, SearcherLogic.CONTAIN, new String[] {"", "zhong", "guo"});
-        assertBothEqualDirect(names, o, SearcherLogic.EQUAL, new String[] {"", "zhongguo"});
+        assertBothEqualDirect(names, o, MatchMode.CONTAINS, new String[] {"", "zhong", "guo"});
+        assertBothEqualDirect(names, o, MatchMode.EXACT, new String[] {"", "zhongguo"});
     }
 
     private static List<String> syntheticNames(int count) {
@@ -221,51 +220,50 @@ class SearcherTest {
     //region helpers
 
     private void assertAllLogics(List<String> names, Options o, String[] queries) {
-        for (SearcherLogic logic : SearcherLogic.values()) {
-            assertBothEqualDirect(names, o, logic, queries);
+        for (MatchMode mode : MatchMode.values()) {
+            assertBothEqualDirect(names, o, mode, queries);
         }
     }
 
     private void assertBothEqualDirect(
-            List<String> names, Options o, SearcherLogic logic, String[] queries) {
-        SimpleSearcher<String> simple = index(names, logic, o);
-        TreeSearcher<String> tree = new TreeSearcher<>(logic, o);
+            List<String> names, Options o, MatchMode mode, String[] queries) {
+        SimpleSearcher<String> simple = index(names, mode, o);
+        TreeSearcher<String> tree = new TreeSearcher<>(mode, o);
         for (String n : names) tree.put(n, n);
         for (String q : queries) {
-            TreeSet<String> expected = direct(names, q, o, logic);
+            TreeSet<String> expected = direct(names, q, o, mode);
             assertThat(new TreeSet<>(simple.search(q)))
-                    .as("Simple %s '%s'", logic, q)
+                    .as("Simple %s '%s'", mode, q)
                     .isEqualTo(expected);
             assertThat(new TreeSet<>(tree.search(q)))
-                    .as("Tree %s '%s'", logic, q)
+                    .as("Tree %s '%s'", mode, q)
                     .isEqualTo(expected);
         }
     }
 
-    private static SimpleSearcher<String> index(
-            List<String> names, SearcherLogic logic, Options o) {
-        SimpleSearcher<String> s = new SimpleSearcher<>(logic, o);
+    private static SimpleSearcher<String> index(List<String> names, MatchMode mode, Options o) {
+        SimpleSearcher<String> s = new SimpleSearcher<>(mode, o);
         for (String n : names) s.put(n, n);
         return s;
     }
 
     private static TreeSet<String> direct(
-            List<String> names, String query, Options o, SearcherLogic logic) {
+            List<String> names, String query, Options o, MatchMode mode) {
         TreeSet<String> ret = new TreeSet<>();
         for (String n : names) {
             boolean m;
-            switch (logic) {
-                case CONTAIN:
+            switch (mode) {
+                case CONTAINS:
                     m = phonIn.contains(n, query, o);
                     break;
-                case BEGIN:
+                case BEGINS:
                     m = phonIn.begins(n, query, o);
                     break;
-                case EQUAL:
+                case EXACT:
                     m = phonIn.matches(n, query, o);
                     break;
                 default:
-                    throw new IllegalStateException("logic: " + logic);
+                    throw new IllegalStateException("mode: " + mode);
             }
             if (m) ret.add(n);
         }

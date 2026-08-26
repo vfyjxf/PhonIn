@@ -96,12 +96,12 @@ public final class Options {
     }
 
     /**
-     * Abbreviation (简拼) is active when requested AND supported by the system. Under the identity
+     * 简拼 (abbreviation) is active when requested AND supported by the system. Under the identity
      * keyboard the abbreviation is the pinyin initial (中→{@code zh}); under a non-identity
      * keyboard it is the first key of the encoded surface (shuangpin 中→{@code vs}→{@code v}).
      * Undefined in MULTI mode (no single system), so disabled there.
      */
-    public boolean sequence() {
+    public boolean abbrevActive() {
         return router == null && abbrev == AbbrevPolicy.INITIALS && system.abbreviable();
     }
 

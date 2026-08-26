@@ -1,6 +1,7 @@
 package dev.vfyjxf.phonin.core;
 
 import dev.vfyjxf.phonin.AbbrevPolicy;
+import dev.vfyjxf.phonin.MatchMode;
 import dev.vfyjxf.phonin.Options;
 import dev.vfyjxf.phonin.PhoneticSystem;
 import dev.vfyjxf.phonin.ToneConvention;
@@ -11,7 +12,6 @@ import dev.vfyjxf.phonin.mandarin.MandarinOptions;
 import dev.vfyjxf.phonin.model.CharEntry;
 import dev.vfyjxf.phonin.model.Reading;
 import dev.vfyjxf.phonin.search.Searcher;
-import dev.vfyjxf.phonin.search.SearcherLogic;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -238,13 +238,12 @@ class PerfBenchmarkTest {
             for (boolean tree : new boolean[] {false, true}) {
                 // build(ms): time a throwaway build (GC perturbs footprint timing, so time first).
                 long t0 = System.nanoTime();
-                buildSearcher(tree, SearcherLogic.CONTAIN, o, names);
+                buildSearcher(tree, MatchMode.CONTAINS, o, names);
                 long buildNs = System.nanoTime() - t0;
                 // index(KB): build a FRESH searcher inside the footprint so its allocation is
                 // counted.
                 long indexBytes =
-                        footprint(
-                                () -> hold = buildSearcher(tree, SearcherLogic.CONTAIN, o, names));
+                        footprint(() -> hold = buildSearcher(tree, MatchMode.CONTAINS, o, names));
                 @SuppressWarnings("unchecked")
                 Searcher<String> s = (Searcher<String>) hold;
                 s.search("zhong"); // warm
@@ -266,8 +265,8 @@ class PerfBenchmarkTest {
         // Logic breakdown for tree at size 2000.
         System.out.println("  tree @2000, by logic:");
         List<String> names2k = names(2000, 3);
-        for (SearcherLogic logic : SearcherLogic.values()) {
-            Searcher<String> s = Searchers.tree(logic, o);
+        for (MatchMode mode : MatchMode.values()) {
+            Searcher<String> s = Searchers.tree(mode, o);
             for (String n : names2k) s.put(n, n);
             s.search("zhong");
             double us =
@@ -276,7 +275,7 @@ class PerfBenchmarkTest {
                             () -> {
                                 for (String q : queries) s.search(q);
                             });
-            System.out.printf("    %-8s %6.1f µs/10q%n", logic, us);
+            System.out.printf("    %-8s %6.1f µs/10q%n", mode, us);
         }
     }
 
@@ -313,7 +312,7 @@ class PerfBenchmarkTest {
         System.gc();
         long before = usedHeap();
         long t0 = System.nanoTime();
-        Searcher<String> s = buildSearcher(tree, SearcherLogic.CONTAIN, o, names);
+        Searcher<String> s = buildSearcher(tree, MatchMode.CONTAINS, o, names);
         long buildNs = System.nanoTime() - t0;
         hold = s; // retain across the post-build GC
         System.gc();
@@ -380,8 +379,8 @@ class PerfBenchmarkTest {
      * Build a fresh searcher of the given kind, index {@code names} (as their own ids), return it.
      */
     private static Searcher<String> buildSearcher(
-            boolean tree, SearcherLogic logic, Options o, List<String> names) {
-        Searcher<String> s = tree ? Searchers.tree(logic, o) : Searchers.simple(logic, o);
+            boolean tree, MatchMode mode, Options o, List<String> names) {
+        Searcher<String> s = tree ? Searchers.tree(mode, o) : Searchers.simple(mode, o);
         for (String n : names) s.put(n, n);
         return s;
     }

@@ -1,11 +1,11 @@
 package dev.vfyjxf.phonin.core.search;
 
+import dev.vfyjxf.phonin.MatchMode;
 import dev.vfyjxf.phonin.Options;
 import dev.vfyjxf.phonin.core.elements.CharNode;
 import dev.vfyjxf.phonin.core.match.MatchContext;
 import dev.vfyjxf.phonin.core.util.IndexSet;
 import dev.vfyjxf.phonin.search.Searcher;
-import dev.vfyjxf.phonin.search.SearcherLogic;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
@@ -18,7 +18,7 @@ import java.util.List;
 /**
  * A {@link Searcher} that supports {@link dev.vfyjxf.phonin.PolyphoneMode#PRECISE} with trie-based
  * pruning and cross-name {@link IndexSet} caching — performance comparable to {@link TreeSearcher},
- * unlike the O(N) {@link LinearSearcher}.
+ * unlike the O(N) linear scan over the direct matcher.
  *
  * <p>The core idea: pre-segment each name at index time and assign each position a <b>phonetic
  * key</b> — an int that uniquely identifies the {@link CharNode} for that position. For
@@ -34,16 +34,16 @@ import java.util.List;
  * matches from the per-key {@link #searchCache}. Flat leaves test the remaining name suffix via the
  * position-aware {@link #check(int, int)} over the key pool.
  *
- * <p>For {@link SearcherLogic#CONTAIN}, each name is inserted at every position (so the query may
- * match anywhere); for {@link SearcherLogic#BEGIN}/{@link SearcherLogic#EQUAL}, only at position 0.
- * Results are deduplicated (a CONTAIN name can be reached via several anchors) and returned in
+ * <p>For {@link MatchMode#CONTAINS}, each name is inserted at every position (so the query may
+ * match anywhere); for {@link MatchMode#BEGINS}/{@link MatchMode#EXACT}, only at position 0.
+ * Results are deduplicated (a CONTAINS name can be reached via several anchors) and returned in
  * insertion order.
  */
 public final class PreciseSearcher<T> implements Searcher<T> {
 
     private static final int KEY_BASE = 0x110000; // covered-position keys start above max codepoint
 
-    private final SearcherLogic logic;
+    private final MatchMode mode;
     private final Options options;
     private final boolean partial;
     private final MatchContext context;
@@ -69,7 +69,7 @@ public final class PreciseSearcher<T> implements Searcher<T> {
             new CodepointTrie.Guide() {
                 @Override
                 public boolean exact() {
-                    return logic == SearcherLogic.EQUAL;
+                    return mode == MatchMode.EXACT;
                 }
 
                 @Override
@@ -98,10 +98,10 @@ public final class PreciseSearcher<T> implements Searcher<T> {
                 }
             };
 
-    public PreciseSearcher(SearcherLogic logic, Options options) {
-        this.logic = logic;
+    public PreciseSearcher(MatchMode mode, Options options) {
+        this.mode = mode;
         this.options = options;
-        this.partial = logic.partial;
+        this.partial = mode != MatchMode.EXACT;
         this.context = new MatchContext(options);
     }
 
@@ -119,7 +119,7 @@ public final class PreciseSearcher<T> implements Searcher<T> {
         keyPool.add(0); // sentinel
         int id = objects.size();
         objects.add(identifier);
-        int anchors = logic == SearcherLogic.CONTAIN ? Math.max(1, cps.length) : 1;
+        int anchors = mode == MatchMode.CONTAINS ? Math.max(1, cps.length) : 1;
         trie.insert(guide, poolStart, anchors, id);
     }
 
@@ -159,11 +159,7 @@ public final class PreciseSearcher<T> implements Searcher<T> {
         }
         BitSet ret = new BitSet(objects.size());
         trie.collect(guide, ret);
-        List<T> out = new ArrayList<>(ret.cardinality());
-        for (int i = ret.nextSetBit(0); i >= 0; i = ret.nextSetBit(i + 1)) {
-            out.add(objects.get(i));
-        }
-        return out;
+        return SearcherResults.collect(objects, ret);
     }
 
     /**
@@ -215,8 +211,8 @@ public final class PreciseSearcher<T> implements Searcher<T> {
     }
 
     @Override
-    public SearcherLogic logic() {
-        return logic;
+    public MatchMode mode() {
+        return mode;
     }
 
     public int size() {

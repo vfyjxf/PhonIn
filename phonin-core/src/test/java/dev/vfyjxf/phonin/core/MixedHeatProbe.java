@@ -1,9 +1,9 @@
 package dev.vfyjxf.phonin.core;
 
+import dev.vfyjxf.phonin.MatchMode;
 import dev.vfyjxf.phonin.Options;
 import dev.vfyjxf.phonin.core.search.Searchers;
 import dev.vfyjxf.phonin.search.Searcher;
-import dev.vfyjxf.phonin.search.SearcherLogic;
 
 /**
  * A long-lived, CPU-busy JVM for JProfiler sampling of a 中英混合 (CJK + latin) index — complements
@@ -18,7 +18,7 @@ public class MixedHeatProbe {
     public static void main(String[] args) {
         PhonIn.create(); // lazy; Mandarin data will be loaded on first search
         Options o = Options.mandarinQuanpin();
-        Searcher<String> s = Searchers.tree(SearcherLogic.CONTAIN, o);
+        Searcher<String> s = Searchers.tree(MatchMode.CONTAINS, o);
 
         String cjk = "中国大会人民上下左右"; // 10 chars
         String latin = "abcdefgh"; // 8 letters -> bushy, deep latin descent

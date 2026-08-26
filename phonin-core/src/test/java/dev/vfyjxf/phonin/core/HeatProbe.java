@@ -1,9 +1,9 @@
 package dev.vfyjxf.phonin.core;
 
+import dev.vfyjxf.phonin.MatchMode;
 import dev.vfyjxf.phonin.Options;
 import dev.vfyjxf.phonin.core.search.Searchers;
 import dev.vfyjxf.phonin.search.Searcher;
-import dev.vfyjxf.phonin.search.SearcherLogic;
 
 /**
  * A long-lived, CPU-busy JVM for JProfiler sampling (not a unit test). Loads the dataset, builds a
@@ -24,7 +24,7 @@ public class HeatProbe {
         String[] texts = {"中国", "美国", "中华人民共和国", "中文拼音", "大会人民", "左右前后"};
         String[] queries = {"zhong", "guo", "zhongguo", "a", "z", "ren"};
 
-        Searcher<String> s = Searchers.tree(SearcherLogic.CONTAIN, o);
+        Searcher<String> s = Searchers.tree(MatchMode.CONTAINS, o);
         String alphabet = "中国大会人民上下左右";
         for (int i = 0; i < 100_000; i++) {
             StringBuilder sb = new StringBuilder(3);

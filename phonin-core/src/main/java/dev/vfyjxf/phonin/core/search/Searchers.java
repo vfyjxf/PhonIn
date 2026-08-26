@@ -1,9 +1,9 @@
 package dev.vfyjxf.phonin.core.search;
 
+import dev.vfyjxf.phonin.MatchMode;
 import dev.vfyjxf.phonin.Options;
 import dev.vfyjxf.phonin.PolyphoneMode;
 import dev.vfyjxf.phonin.search.Searcher;
-import dev.vfyjxf.phonin.search.SearcherLogic;
 
 /**
  * Factories for the built-in {@link Searcher} implementations. {@link #tree} (the default via
@@ -27,29 +27,15 @@ public final class Searchers {
      * A linear-scan searcher with accelerator memoization; O(N) per search. Does NOT support
      * PRECISE.
      */
-    public static <T> SimpleSearcher<T> simple(SearcherLogic logic, Options options) {
-        return new SimpleSearcher<>(logic, options);
+    public static <T> SimpleSearcher<T> simple(MatchMode mode, Options options) {
+        return new SimpleSearcher<>(mode, options);
     }
 
     /**
      * A self-tuning codepoint-trie searcher. Does NOT support PRECISE.
      */
-    public static <T> TreeSearcher<T> tree(SearcherLogic logic, Options options) {
-        return new TreeSearcher<>(logic, options);
-    }
-
-    /**
-     * A linear-scan searcher using the direct Matcher (no accelerator); supports PRECISE.
-     */
-    public static <T> LinearSearcher<T> linear(SearcherLogic logic, Options options) {
-        return new LinearSearcher<>(logic, options);
-    }
-
-    /**
-     * A trie-based searcher with phonetic-key interning; supports PRECISE with pruning + caching.
-     */
-    public static <T> PreciseSearcher<T> precise(SearcherLogic logic, Options options) {
-        return new PreciseSearcher<>(logic, options);
+    public static <T> TreeSearcher<T> tree(MatchMode mode, Options options) {
+        return new TreeSearcher<>(mode, options);
     }
 
     /**
@@ -57,10 +43,10 @@ public final class Searchers {
      * active (trie-based, performance comparable to {@link TreeSearcher}), otherwise {@link
      * TreeSearcher}.
      */
-    public static <T> Searcher<T> best(SearcherLogic logic, Options options) {
+    public static <T> Searcher<T> best(MatchMode mode, Options options) {
         if (options.polyphoneMode() == PolyphoneMode.PRECISE) {
-            return new PreciseSearcher<>(logic, options);
+            return new PreciseSearcher<>(mode, options);
         }
-        return new TreeSearcher<>(logic, options);
+        return new TreeSearcher<>(mode, options);
     }
 }

@@ -2,8 +2,7 @@ package dev.vfyjxf.phonin;
 
 import dev.vfyjxf.phonin.fuzzy.FuzzyRule;
 import dev.vfyjxf.phonin.model.CharEntry;
-import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
-import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import dev.vfyjxf.phonin.model.CharTable;
 import java.util.Collections;
 import java.util.Objects;
 import java.util.Set;
@@ -17,7 +16,8 @@ import java.util.Set;
  *
  * <p>Two instances are equal when their {@link #name} is equal, so a {@link
  * dev.vfyjxf.phonin.model.Reading}'s system can be compared against {@link Options#system()} by
- * value without a lookup table.
+ * value without a lookup table. Data loading ({@code PhonInData}, by contrast) tracks loaded
+ * systems by <em>identity</em>: two same-named instances keep independent tables.
  *
  * <p>Every shipped system stores its matchable surface precomputed in the data pipeline (the
  * toneless core of romanizations and Bopomofo), so no per-system code is needed in the matcher.
@@ -30,10 +30,8 @@ public class PhoneticSystem {
     private final Set<FuzzyRule> defaultFuzzies;
     private final ToneConvention toneConvention;
 
-    // A primitive int->CharEntry map: the codepoint key is stored unboxed (vs HashMap<Integer,
-    // ...>, which paid a 16-byte Integer + 32-byte Node per char). Saves ~5-6 MB across the
-    // ~146k-char dataset. Swapped atomically on (re)load so matchers never see a half-built table.
-    private volatile Int2ObjectMap<CharEntry> chars = new Int2ObjectOpenHashMap<>();
+    // The dataset snapshot, swapped atomically on load so matchers never see a half-built table.
+    private volatile CharTable chars = CharTable.empty();
 
     public PhoneticSystem(
             String name,
@@ -73,6 +71,13 @@ public class PhoneticSystem {
     //endregion
     //region dataset (populated by the loader; readable by the matcher)
 
+    /**
+     * The current table snapshot; readable by the matcher on every codepoint.
+     */
+    public CharTable data() {
+        return chars;
+    }
+
     public CharEntry charEntry(int codepoint) {
         return chars.get(codepoint);
     }
@@ -82,24 +87,32 @@ public class PhoneticSystem {
     }
 
     /**
-     * Register a character's readings for this system (programmatic dataset building).
+     * Register a character's reading for this system (programmatic dataset building of small custom
+     * sets). Copy-on-write: repeated calls rebuild and atomically swap the whole table, so bulk
+     * building should go through {@link CharTable#builder()} + {@link #replaceData(CharTable)}
+     * instead.
      */
-    public void putChar(CharEntry entry) {
-        chars.put(entry.codepoint, entry);
+    public synchronized void putChar(CharEntry entry) {
+        CharTable.Builder b = CharTable.builder();
+        for (CharEntry e : chars.entries()) {
+            if (e.codepoint != entry.codepoint) b.put(e);
+        }
+        b.put(entry);
+        chars = b.build();
     }
 
     /**
      * Drop all loaded data (atomic: matchers keep seeing the old table until this returns).
      */
-    public void clearData() {
-        chars = new Int2ObjectOpenHashMap<>();
+    public synchronized void clearData() {
+        chars = CharTable.empty();
     }
 
     /**
      * Loader entry point: atomically replace the char table, so a mid-load state is never visible
      * to concurrent matchers.
      */
-    public void replaceData(Int2ObjectMap<CharEntry> newChars) {
+    public void replaceData(CharTable newChars) {
         chars = Objects.requireNonNull(newChars, "newChars");
     }
 

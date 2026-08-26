@@ -1,10 +1,10 @@
 package dev.vfyjxf.phonin.core;
 
+import dev.vfyjxf.phonin.MatchMode;
 import dev.vfyjxf.phonin.Options;
 import dev.vfyjxf.phonin.PhoneticSystem;
 import dev.vfyjxf.phonin.core.search.Searchers;
 import dev.vfyjxf.phonin.search.Searcher;
-import dev.vfyjxf.phonin.search.SearcherLogic;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -50,7 +50,7 @@ public class HeapProbe {
             cap *= base;
             len++;
         }
-        Searcher<String> s = Searchers.tree(SearcherLogic.CONTAIN, Options.mandarinQuanpin());
+        Searcher<String> s = Searchers.tree(MatchMode.CONTAINS, Options.mandarinQuanpin());
         int[] pow = new int[len];
         pow[len - 1] = 1;
         for (int j = len - 2; j >= 0; j--) pow[j] = pow[j + 1] * base;

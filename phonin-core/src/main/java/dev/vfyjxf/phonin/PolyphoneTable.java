@@ -63,9 +63,8 @@ public final class PolyphoneTable {
      * covers it. From each position the longest matching word is taken; segmentation resumes after
      * the whole word (covered positions are not re-anchored inside a matched word).
      *
-     * <p>Engine-internal: the engine ({@link dev.vfyjxf.phonin.core.match.MatchContext}) calls this once
-     * per match call. Exposed publicly only because the engine lives in a sibling package; callers
-     * should not invoke it directly.
+     * <p>This is also the public way to preview how {@link PolyphoneMode#PRECISE} will read a text:
+     * the engine calls it once per match call with the same table.
      */
     public String[] segment(int[] text) {
         String[] out = new String[text.length];

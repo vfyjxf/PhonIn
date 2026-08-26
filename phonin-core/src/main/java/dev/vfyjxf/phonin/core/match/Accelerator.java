@@ -16,12 +16,12 @@ import java.util.List;
  *
  * <p>Every lookup goes through {@link MatchContext#charNode(int)} + {@link CharNode#match}, so
  * fuzzy / keyboard / tone / shuangpin policy is <em>identical</em> to the direct {@link Matcher} —
- * the {@link dev.vfyjxf.phonin.core.AcceleratedQuery} and {@link
- * dev.vfyjxf.phonin.core.search.Searcher} paths cannot diverge from one-off matching because they
- * share this code path. Backtracking itself lives in {@link Backtrack}.
+ * the {@link dev.vfyjxf.phonin.core.AcceleratedQuery} and searcher paths cannot diverge from
+ * one-off matching because they share this code path. Backtracking itself lives in {@link
+ * Backtrack}.
  *
- * <p>Cached {@link IndexSet}s are read-only (callers use only {@code get} / the raw bitmask), so
- * one instance is shared safely. Not thread-safe.
+ * <p>Within a single thread an instance may be reused freely across names and queries (caches are
+ * keyed by query / offset). Instances are not safe for concurrent use from multiple threads.
  */
 public final class Accelerator {
 
@@ -68,13 +68,14 @@ public final class Accelerator {
         return options;
     }
 
-    public boolean partial() {
-        return partial;
+    public String query() {
+        return query;
     }
 
     /**
-     * Set the partial flag (BEGIN/CONTAIN use {@code true}, EQUAL uses {@code false}). The cache is
-     * cleared when it changes, since the cached IndexSets depend on it.
+     * Set the partial flag ({@code CONTAINS}/{@code BEGINS} use {@code true}, {@code EXACT} uses
+     * {@code false}). The cache is cleared when it changes, since the cached IndexSets depend on
+     * it.
      */
     public void partial(boolean partial) {
         if (this.partial != partial) {
@@ -83,14 +84,10 @@ public final class Accelerator {
         }
     }
 
-    public String query() {
-        return query;
-    }
-
     /**
      * Bind this accelerator to a query; resets the cache if the query changed.
      */
-    public void search(String query) {
+    public void bind(String query) {
         if (!query.equals(this.query)) {
             this.query = query;
             cache.clear();
@@ -115,45 +112,15 @@ public final class Accelerator {
         return ret;
     }
 
-    //region whole-name tests against a Provider
-
     /**
-     * CONTAIN: the query matches starting at any position in {@code p} from {@code start}.
-     */
-    public boolean contains(Provider p, int start) {
-        if (query.isEmpty()) return true;
-        for (int i = start; !p.end(i); i++) {
-            if (check(0, p, i)) return true;
-        }
-        return false;
-    }
-
-    /**
-     * BEGIN: the query matches starting exactly at {@code start}, with a partial tail.
-     */
-    public boolean begins(Provider p, int start) {
-        if (p.end(start)) return query.isEmpty();
-        return check(0, p, start);
-    }
-
-    /**
-     * EQUAL: the query consumes {@code p} exactly from {@code start} (no partial tail).
-     */
-    public boolean matches(Provider p, int start) {
-        if (p.end(start)) return query.isEmpty();
-        return check(0, p, start);
-    }
-
-    /**
-     * Resume matching from a partial query offset; exposed for the {@link
-     * dev.vfyjxf.phonin.core.search.TreeSearcher} trie.
+     * Resume matching a pooled name from a partial query offset; exposed for the {@link
+     * dev.vfyjxf.phonin.core.search.TreeSearcher} trie flat-leaf path.
      */
     public boolean check(int queryOff, Provider p, int start) {
         poolSource.p = p;
         return Backtrack.run(poolSource, start, query, queryOff, partial);
     }
 
-    //endregion
     //region int[] entry points (AcceleratedQuery / SimpleSearcher)
 
     public boolean contains(int[] name) {

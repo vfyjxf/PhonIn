@@ -1,10 +1,10 @@
 package dev.vfyjxf.phonin.core.search;
 
+import dev.vfyjxf.phonin.MatchMode;
 import dev.vfyjxf.phonin.Options;
 import dev.vfyjxf.phonin.core.match.Accelerator;
 import dev.vfyjxf.phonin.core.util.IndexSet;
 import dev.vfyjxf.phonin.search.Searcher;
-import dev.vfyjxf.phonin.search.SearcherLogic;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.List;
@@ -17,15 +17,15 @@ import java.util.List;
  * prefixes, so few {@code NMap} branching nodes remain to prune — and is not used.)
  *
  * <p>Names live in a shared {@link Compressor} pool and are referenced by pool offset; the trie
- * keys are the codepoints themselves. For {@link SearcherLogic#CONTAIN}, each name is inserted at
- * every codepoint position (so the query may match anywhere); for {@link SearcherLogic#BEGIN}/
- * {@link SearcherLogic#EQUAL}, only at position 0. Search descends the trie guided by {@link
+ * keys are the codepoints themselves. For {@link MatchMode#CONTAINS}, each name is inserted at
+ * every codepoint position (so the query may match anywhere); for {@link MatchMode#BEGINS}/
+ * {@link MatchMode#EXACT}, only at position 0. Search descends the trie guided by {@link
  * Accelerator#get(int, int)} (the cached match-lengths for each codepoint at each query offset).
  * Results are deduplicated and returned in insertion order.
  */
 public final class TreeSearcher<T> implements Searcher<T> {
 
-    private final SearcherLogic logic;
+    private final MatchMode mode;
     private final Options options;
     final Accelerator acc;
     final Compressor strs = new Compressor();
@@ -36,7 +36,7 @@ public final class TreeSearcher<T> implements Searcher<T> {
             new CodepointTrie.Guide() {
                 @Override
                 public boolean exact() {
-                    return logic == SearcherLogic.EQUAL;
+                    return mode == MatchMode.EXACT;
                 }
 
                 @Override
@@ -65,36 +65,32 @@ public final class TreeSearcher<T> implements Searcher<T> {
                 }
             };
 
-    public TreeSearcher(SearcherLogic logic, Options options) {
-        this.logic = logic;
+    public TreeSearcher(MatchMode mode, Options options) {
+        this.mode = mode;
         this.options = options;
-        this.acc = new Accelerator(options, logic.partial);
+        this.acc = new Accelerator(options, mode != MatchMode.EXACT);
     }
 
     @Override
     public void put(String name, T identifier) {
         int pos = strs.put(name);
         int id = objects.size();
-        // CONTAIN anchors the query at every codepoint position; an empty name still gets position
+        // CONTAINS anchors the query at every codepoint position; an empty name still gets position
         // 0 so it is findable by an empty query (matching the direct matcher).
-        int anchors = logic == SearcherLogic.CONTAIN ? Math.max(1, strs.size() - pos - 1) : 1;
+        int anchors = mode == MatchMode.CONTAINS ? Math.max(1, strs.size() - pos - 1) : 1;
         trie.insert(guide, pos, anchors, id);
         objects.add(identifier);
     }
 
     @Override
     public List<T> search(String query) {
-        acc.search(options.keyboard().normalizeQuery(query));
+        acc.bind(options.keyboard().normalizeQuery(query));
         // Object ids are dense (0..N-1), so a BitSet dedups in O(1) (no hashing/rehash) and
         // nextSetBit yields them ascending (no separate sort) — beating IntOpenHashSet, whose
         // rehash and empty-slot-skipping iterator dominated the search cost.
         BitSet ret = new BitSet(objects.size());
         trie.collect(guide, ret);
-        List<T> out = new ArrayList<>(ret.cardinality());
-        for (int i = ret.nextSetBit(0); i >= 0; i = ret.nextSetBit(i + 1)) {
-            out.add(objects.get(i));
-        }
-        return out;
+        return SearcherResults.collect(objects, ret);
     }
 
     @Override
@@ -103,8 +99,8 @@ public final class TreeSearcher<T> implements Searcher<T> {
     }
 
     @Override
-    public SearcherLogic logic() {
-        return logic;
+    public MatchMode mode() {
+        return mode;
     }
 
     public int size() {

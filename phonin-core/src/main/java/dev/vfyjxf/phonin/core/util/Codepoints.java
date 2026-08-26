@@ -1,4 +1,4 @@
-package dev.vfyjxf.phonin;
+package dev.vfyjxf.phonin.core.util;
 
 import java.util.Arrays;
 

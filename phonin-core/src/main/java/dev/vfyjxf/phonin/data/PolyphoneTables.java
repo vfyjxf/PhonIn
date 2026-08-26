@@ -1,8 +1,8 @@
 package dev.vfyjxf.phonin.data;
 
-import dev.vfyjxf.phonin.Codepoints;
 import dev.vfyjxf.phonin.PhoneticSystem;
 import dev.vfyjxf.phonin.PolyphoneTable;
+import dev.vfyjxf.phonin.core.util.Codepoints;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;

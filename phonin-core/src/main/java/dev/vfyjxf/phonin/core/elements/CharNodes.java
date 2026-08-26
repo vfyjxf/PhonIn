@@ -36,13 +36,13 @@ public final class CharNodes {
      */
     public static CharNode fromReadings(int codepoint, Reading[] readings, Options options) {
         Keyboard kb = options.keyboard();
-        boolean sequence = options.sequence();
+        boolean abbrev = options.abbrevActive();
         boolean identity = kb.isIdentity();
         List<Element> phonemes = new ArrayList<>(readings.length);
         for (Reading r : readings) {
             String[] strs = surfacesFor(r, kb, options);
             if (strs.length > 0) {
-                phonemes.add(new Phoneme(strs, initLens(strs, sequence, identity)));
+                phonemes.add(new Phoneme(strs, initLens(strs, abbrev, identity)));
             }
         }
         return new CharNode(codepoint, phonemes.toArray(new Element[0]));

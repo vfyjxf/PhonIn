@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dev.vfyjxf.phonin.CodepointRouter;
+import dev.vfyjxf.phonin.MatchMode;
 import dev.vfyjxf.phonin.Options;
 import dev.vfyjxf.phonin.PhoneticSystem;
 import dev.vfyjxf.phonin.core.fuzzy.FuzzyRules;
@@ -12,7 +13,6 @@ import dev.vfyjxf.phonin.korean.KoreanOptions;
 import dev.vfyjxf.phonin.mandarin.MandarinOptions;
 import dev.vfyjxf.phonin.mandarin.ShuangpinKeyboard;
 import dev.vfyjxf.phonin.search.Searcher;
-import dev.vfyjxf.phonin.search.SearcherLogic;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -154,7 +154,7 @@ class CodepointRouterTest {
                 Options.multi(ByBlockRouter.byBlock(PhoneticSystem.mandarin)).toBuilder()
                         .keyboard(KoreanKeyboard.bulsik2())
                         .build();
-        Searcher<String> s = phonIn.searcher(SearcherLogic.CONTAIN, multi);
+        Searcher<String> s = phonIn.searcher(MatchMode.CONTAINS, multi);
         s.put("中한", "id1");
         assertThat(s.search("zhong")).containsExactlyInAnyOrder("id1");
         assertThat(s.search("gks")).containsExactlyInAnyOrder("id1"); // 한 2-bulsik keyboard
