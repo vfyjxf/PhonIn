@@ -1,3 +1,5 @@
+// Shadow 8.3.x keeps the historical com.github.jengelman class packages (relocated upstream only
+// since 9.x); the maintained coordinate / plugin id is com.gradleup.shadow.
 import com.github.jengelman.gradle.plugins.shadow.ShadowExtension
 import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
 
