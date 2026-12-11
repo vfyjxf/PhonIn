@@ -23,6 +23,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -172,6 +173,15 @@ class PhonInLuceneTest {
         Class<?> analyzerClass = hostLoader.loadClass(prefix + ".analysis.Analyzer");
         assertThat(analyzerClass.isInstance(analyzer)).isTrue();
 
+        // Use GuideME's real IndexSchema field names (title_zh / text_zh)
+        Class<?> schemaClass = hostLoader.loadClass("guideme.internal.search.IndexSchema");
+        Method getTitleField = schemaClass.getDeclaredMethod("getTitleField", String.class);
+        Method getTextField = schemaClass.getDeclaredMethod("getTextField", String.class);
+        getTitleField.setAccessible(true);
+        getTextField.setAccessible(true);
+        String titleField = (String) getTitleField.invoke(null, "zh");
+        String textField = (String) getTextField.invoke(null, "zh");
+
         // Build a real shaded ByteBuffersDirectory + IndexWriter + IndexSearcher
         Class<?> dirClass = hostLoader.loadClass(prefix + ".store.Directory");
         Class<?> bbDirClass = hostLoader.loadClass(prefix + ".store.ByteBuffersDirectory");
@@ -188,39 +198,163 @@ class PhonInLuceneTest {
         Class<?> storeEnum = hostLoader.loadClass(prefix + ".document.Field$Store");
         Object storeYes = Enum.valueOf(storeEnum.asSubclass(Enum.class), "YES");
         Class<?> indexableFieldClass = hostLoader.loadClass(prefix + ".index.IndexableField");
-
-        Object doc = docClass.getDeclaredConstructor().newInstance();
         Constructor<?> tfCtor =
                 textFieldClass.getDeclaredConstructor(String.class, String.class, storeEnum);
         Method addField = docClass.getMethod("add", indexableFieldClass);
-        addField.invoke(doc, tfCtor.newInstance("title", "ME 驱动器", storeYes));
-        addField.invoke(doc, tfCtor.newInstance("body", "充能赛特斯石英晶体与重型装卸装置", storeYes));
+        Method addDoc = iwClass.getMethod("addDocument", Iterable.class);
 
-        iwClass.getMethod("addDocument", Iterable.class).invoke(writer, doc);
+        String[][] pages = {
+            {"ME 驱动器", "ME Drive 用于存放 ME 存储元件并提供网络存储容量。"},
+            {"充能赛特斯石英晶体", "将赛特斯石英晶体放入充能器即可获得充能赛特斯石英晶体。"},
+            {"分子装配室", "配合样板供应器执行合成配方，支持加速卡。"},
+            {"重型装卸装置", "用于高速装卸流体与物品的辅助设备。"}
+        };
+        for (String[] page : pages) {
+            Object doc = docClass.getDeclaredConstructor().newInstance();
+            addField.invoke(doc, tfCtor.newInstance(titleField, page[0], storeYes));
+            addField.invoke(doc, tfCtor.newInstance(textField, page[1], storeYes));
+            addDoc.invoke(writer, doc);
+        }
+
+        // Hot-reload to Xiaohe shuangpin without recreating the relocated Analyzer!
+        engine.reloadConfig(
+                PhonInConfig.builder(PhoneticSpec.MANDARIN)
+                        .keyboard(ShuangpinKeyboard.flypy())
+                        .abbrevPolicy(AbbrevPolicy.INITIALS)
+                        .addFuzzy(FuzzyRules.ZH_Z)
+                        .addFuzzy(FuzzyRules.ANG_AN)
+                        .build());
+        Object shuangpinDoc = docClass.getDeclaredConstructor().newInstance();
+        addField.invoke(shuangpinDoc, tfCtor.newInstance(titleField, "铁锭", storeYes));
+        addField.invoke(shuangpinDoc, tfCtor.newInstance(textField, "由铁矿石熔炼而成的铁锭。", storeYes));
+        addDoc.invoke(writer, shuangpinDoc);
         iwClass.getMethod("close").invoke(writer);
 
         Class<?> drClass = hostLoader.loadClass(prefix + ".index.DirectoryReader");
         Object reader = drClass.getMethod("open", dirClass).invoke(null, dir);
-
         Class<?> irClass = hostLoader.loadClass(prefix + ".index.IndexReader");
         Class<?> isClass = hostLoader.loadClass(prefix + ".search.IndexSearcher");
         Object searcher = isClass.getDeclaredConstructor(irClass).newInstance(reader);
-
-        Object query =
-                bridge.buildQuery(
-                        engine,
-                        true,
-                        new String[] {"title", "body"},
-                        new float[] {3.0f, 1.0f},
-                        "zuanxie");
         Class<?> queryClass = hostLoader.loadClass(prefix + ".search.Query");
-        Object topDocs =
-                isClass.getMethod("search", queryClass, int.class).invoke(searcher, query, 5);
-        Object[] scoreDocs = (Object[]) topDocs.getClass().getField("scoreDocs").get(topDocs);
-        assertThat(scoreDocs).hasSize(1);
+        Method searchMethod = isClass.getMethod("search", queryClass, int.class);
+        Object storedFields = irClass.getMethod("storedFields").invoke(reader);
+        Method storedDoc = storedFields.getClass().getMethod("document", int.class);
+        Method getFieldVal = docClass.getMethod("get", String.class);
+
+        // 1. Test GuideME's REAL GuideQueryParser.parse(...) directly with PhonInAnalyzer
+        //    (including uppercase prefix queries relying on PhonInAnalyzer.normalize!)
+        Class<?> gqpClass = hostLoader.loadClass("guideme.internal.search.GuideQueryParser");
+        Method gqpParse =
+                gqpClass.getMethod("parse", String.class, analyzerClass, Collection.class);
+        List<String> langs = Collections.singletonList("zh");
+
+        Object qPrefix = gqpParse.invoke(null, "QUdon", analyzer, langs);
+        assertThat(
+                        relocatedTitles(
+                                searchMethod,
+                                searcher,
+                                storedFields,
+                                storedDoc,
+                                getFieldVal,
+                                titleField,
+                                qPrefix))
+                .contains("ME 驱动器");
+
+        Object qInitials = gqpParse.invoke(null, "FZZPS", analyzer, langs);
+        assertThat(
+                        relocatedTitles(
+                                searchMethod,
+                                searcher,
+                                storedFields,
+                                storedDoc,
+                                getFieldVal,
+                                titleField,
+                                qInitials))
+                .contains("分子装配室");
+
+        Object qShuangpin = gqpParse.invoke(null, "tpdk", analyzer, langs);
+        assertThat(
+                        relocatedTitles(
+                                searchMethod,
+                                searcher,
+                                storedFields,
+                                storedDoc,
+                                getFieldVal,
+                                titleField,
+                                qShuangpin))
+                .contains("铁锭");
+
+        // 2. Hot-reload back to Quanpin + fuzzy and test RelocatedLuceneBridge.buildQuery
+        //    for substring pinyin + compound fuzzy
+        engine.reloadConfig(MandarinConfigs.jecDefaults());
+        String[] fields = {titleField, textField};
+        float[] boosts = {3.0f, 1.0f};
+        Object qFuzzy = bridge.buildQuery(engine, true, fields, boosts, "zuanxie");
+        assertThat(
+                        relocatedTitles(
+                                searchMethod,
+                                searcher,
+                                storedFields,
+                                storedDoc,
+                                getFieldVal,
+                                titleField,
+                                qFuzzy))
+                .containsExactly("重型装卸装置");
+
+        Object qSubstring = bridge.buildQuery(engine, true, fields, boosts, "saitesi");
+        assertThat(
+                        relocatedTitles(
+                                searchMethod,
+                                searcher,
+                                storedFields,
+                                storedDoc,
+                                getFieldVal,
+                                titleField,
+                                qSubstring))
+                .containsExactly("充能赛特斯石英晶体");
+
+        // 3. Test GuideME's REAL classic Highlighter + QueryScorer + SimpleHTMLFormatter
+        Class<?> fmtClass = hostLoader.loadClass(prefix + ".search.highlight.SimpleHTMLFormatter");
+        Class<?> fmtIface = hostLoader.loadClass(prefix + ".search.highlight.Formatter");
+        Class<?> scorerClass = hostLoader.loadClass(prefix + ".search.highlight.QueryScorer");
+        Class<?> scorerIface = hostLoader.loadClass(prefix + ".search.highlight.Scorer");
+        Class<?> hlClass = hostLoader.loadClass(prefix + ".search.highlight.Highlighter");
+
+        Object formatter =
+                fmtClass.getDeclaredConstructor(String.class, String.class)
+                        .newInstance("<b>", "</b>");
+        Object scorer = scorerClass.getDeclaredConstructor(queryClass).newInstance(qFuzzy);
+        Object highlighter =
+                hlClass.getDeclaredConstructor(fmtIface, scorerIface)
+                        .newInstance(formatter, scorer);
+        Method getBestFragment =
+                hlClass.getMethod("getBestFragment", analyzerClass, String.class, String.class);
+        String fragment =
+                (String) getBestFragment.invoke(highlighter, analyzer, titleField, "重型装卸装置");
+        assertThat(fragment).isNotNull().contains("<b>").contains("装");
 
         irClass.getMethod("close").invoke(reader);
         dirClass.getMethod("close").invoke(dir);
+    }
+
+    private static List<String> relocatedTitles(
+            Method searchMethod,
+            Object searcher,
+            Object storedFields,
+            Method storedDoc,
+            Method getFieldVal,
+            String titleField,
+            Object query)
+            throws Exception {
+        Object topDocs = searchMethod.invoke(searcher, query, 5);
+        Object[] scoreDocs = (Object[]) topDocs.getClass().getField("scoreDocs").get(topDocs);
+        List<String> titles = new ArrayList<>(scoreDocs.length);
+        for (Object sd : scoreDocs) {
+            int docId = sd.getClass().getField("doc").getInt(sd);
+            Object doc = storedDoc.invoke(storedFields, docId);
+            titles.add((String) getFieldVal.invoke(doc, titleField));
+        }
+        return titles;
     }
 
     private static Path findLocalGuideMeJar() {

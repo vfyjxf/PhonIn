@@ -3,6 +3,16 @@ plugins {
     id("phonin.library")
 }
 
+dependencies {
+    testImplementation(project(":phonin-core"))
+    testImplementation(rootProject.libs.junit.jupiter)
+    testImplementation(rootProject.libs.assertj)
+}
+
+tasks.test {
+    useJUnitPlatform()
+}
+
 sourceSets {
     main {
         resources {

@@ -45,6 +45,7 @@ public final class RelocatedLuceneBridge {
                             "PhonInTokenizer",
                             "PhonInTokenFilter",
                             "PhonInAnalyzer",
+                            "PhonInAnalyzer$LowerCaseTokenFilter",
                             "PhonInQueryBuilder",
                             "PhonInQueryBuilder$QueryTerm"));
 

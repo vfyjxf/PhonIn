@@ -2,8 +2,12 @@ package dev.vfyjxf.phonin.lucene;
 
 import dev.vfyjxf.phonin.PhonInEngine;
 import dev.vfyjxf.phonin.index.PhoneticTokenOptions;
+import java.io.IOException;
 import java.util.Objects;
 import org.apache.lucene.analysis.Analyzer;
+import org.apache.lucene.analysis.TokenFilter;
+import org.apache.lucene.analysis.TokenStream;
+import org.apache.lucene.analysis.tokenattributes.CharTermAttribute;
 
 /**
  * Hot-reloadable Lucene {@link Analyzer} backed by {@link PhonInEngine}.
@@ -11,6 +15,10 @@ import org.apache.lucene.analysis.Analyzer;
  * <p>Because {@link PhonInTokenizer} captures {@link PhonInEngine#snapshot()} on every {@code
  * reset()}, updating the engine's configuration or dictionaries immediately affects subsequent
  * analysis calls without rebuilding or closing the analyzer.
+ *
+ * <p>Also overrides {@link #normalize(String, TokenStream)} to lowercase wildcard/prefix terms
+ * (such as those emitted by AE2 GuideME's {@code GuideQueryParser}) using only core Lucene
+ * classes so ProGuard-minimized shaded distributions remain compatible.
  */
 public final class PhonInAnalyzer extends Analyzer {
 
@@ -40,5 +48,31 @@ public final class PhonInAnalyzer extends Analyzer {
         // Use the 2-arg (Tokenizer, TokenStream) constructor so ProGuard-minimized Lucene
         // distributions (such as AE2's GuideME) that strip the 1-arg convenience overload work.
         return new TokenStreamComponents(tok, tok);
+    }
+
+    @Override
+    protected TokenStream normalize(String fieldName, TokenStream in) {
+        return new LowerCaseTokenFilter(in);
+    }
+
+    private static final class LowerCaseTokenFilter extends TokenFilter {
+        private final CharTermAttribute termAttr = addAttribute(CharTermAttribute.class);
+
+        LowerCaseTokenFilter(TokenStream input) {
+            super(input);
+        }
+
+        @Override
+        public boolean incrementToken() throws IOException {
+            if (!input.incrementToken()) {
+                return false;
+            }
+            char[] buf = termAttr.buffer();
+            int len = termAttr.length();
+            for (int i = 0; i < len; i++) {
+                buf[i] = Character.toLowerCase(buf[i]);
+            }
+            return true;
+        }
     }
 }
