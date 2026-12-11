@@ -3,8 +3,12 @@
 // buildSrc/src/main/kotlin/phonin.library.gradle.kts and is applied by each module's own
 // build.gradle.kts. The root only keeps project-wide coordinates and helper tasks.
 
-group = "dev.vfyjxf.phonin"
-version = "0.2"
+group = (findProperty("group") as? String)?.takeIf { it.isNotBlank() && it != "unspecified" }
+    ?: System.getenv("GROUP")?.takeIf { it.isNotBlank() }
+    ?: "dev.vfyjxf.phonin"
+version = (findProperty("version") as? String)?.takeIf { it.isNotBlank() && it != "unspecified" }
+    ?: System.getenv("VERSION")?.takeIf { it.isNotBlank() }
+    ?: "0.2.1"
 
 // Build the dataset by running the Python pipeline under tools/.
 tasks.register<Exec>("refreshDatasets") {

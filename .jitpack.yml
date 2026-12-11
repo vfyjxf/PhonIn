@@ -1,5 +1,5 @@
 jdk:
-  - openjdk17
+  - openjdk21
 
 install:
-  - ./gradlew publishToMavenLocal -x test --console=plain
+  - ./gradlew publishToMavenLocal -x test -Pgroup="$GROUP" -Pversion="$VERSION" --console=plain
