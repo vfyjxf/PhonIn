@@ -61,8 +61,7 @@ public final class CharNodes {
             if (kb.isIdentity()) {
                 return new String[] {syllable};
             }
-            String encoded = kb.encode(syllable);
-            return (encoded == null || encoded.isEmpty()) ? new String[0] : new String[] {encoded};
+            return kb.encodeAll(syllable);
         }
 
         // Full fixed-point closure across all active fuzzy rules first (e.g. zh<->z + ang<->an on
@@ -71,11 +70,12 @@ public final class CharNodes {
         if (kb.isIdentity()) {
             return closure.toArray(new String[0]);
         }
-        LinkedHashSet<String> encoded = new LinkedHashSet<>(closure.size());
+        LinkedHashSet<String> encoded = new LinkedHashSet<>(closure.size() * 2);
         for (String variant : closure) {
-            String code = kb.encode(variant);
-            if (code != null && !code.isEmpty()) {
-                encoded.add(code);
+            for (String code : kb.encodeAll(variant)) {
+                if (code != null && !code.isEmpty()) {
+                    encoded.add(code);
+                }
             }
         }
         return encoded.toArray(new String[0]);

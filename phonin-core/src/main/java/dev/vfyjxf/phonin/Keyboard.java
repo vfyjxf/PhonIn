@@ -23,6 +23,15 @@ public interface Keyboard {
     String encode(String tonelessSyllable);
 
     /**
+     * Encode a toneless syllable to all valid typed key sequences (for example, shuangpin
+     * zero-initial variants). Defaults to wrapping {@link #encode(String)}.
+     */
+    default String[] encodeAll(String tonelessSyllable) {
+        String single = encode(tonelessSyllable);
+        return (single == null || single.isEmpty()) ? new String[0] : new String[] {single};
+    }
+
+    /**
      * Normalize a raw user query before matching. Latin-based keyboards override this with {@link
      * #normalizeLatin(String)}; case-sensitive keyboards (e.g. Korean 2-bulsik) keep pass-through.
      */

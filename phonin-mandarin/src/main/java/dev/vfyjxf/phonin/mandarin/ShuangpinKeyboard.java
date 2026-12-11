@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Locale;
@@ -121,6 +122,79 @@ public final class ShuangpinKeyboard implements Keyboard {
             return mapped;
         }
         return algebra != null ? algebra.encode(tonelessSyllable) : null;
+    }
+
+    @Override
+    public String[] encodeAll(String tonelessSyllable) {
+        String primary = encode(tonelessSyllable);
+        if (primary == null || primary.isEmpty()) {
+            return new String[0];
+        }
+        String[] extras = zeroInitialExtras(scheme, tonelessSyllable);
+        if (extras == null || extras.length == 0) {
+            return new String[] {primary};
+        }
+        String[] combined = new String[1 + extras.length];
+        int count = 0;
+        combined[count++] = primary;
+        for (String extra : extras) {
+            boolean dup = false;
+            for (int i = 0; i < count; i++) {
+                if (combined[i].equals(extra)) {
+                    dup = true;
+                    break;
+                }
+            }
+            if (!dup) {
+                combined[count++] = extra;
+            }
+        }
+        return count == combined.length ? combined : Arrays.copyOf(combined, count);
+    }
+
+    private static String[] zeroInitialExtras(String scheme, String syl) {
+        if ("zrm".equals(scheme)) {
+            switch (syl) {
+                case "a":
+                    return new String[] {"oa"};
+                case "ai":
+                    return new String[] {"ol", "ai"};
+                case "an":
+                    return new String[] {"oj", "an"};
+                case "ang":
+                    return new String[] {"oh"};
+                case "ao":
+                    return new String[] {"ok", "ao"};
+                case "e":
+                    return new String[] {"oe"};
+                case "ei":
+                    return new String[] {"oz", "ei"};
+                case "en":
+                    return new String[] {"of", "en"};
+                case "eng":
+                    return new String[] {"og"};
+                case "er":
+                    return new String[] {"or"};
+                case "ou":
+                    return new String[] {"ou"};
+                default:
+                    return null;
+            }
+        }
+        if ("flypy".equals(scheme)) {
+            switch (syl) {
+                case "ai":
+                case "an":
+                case "ao":
+                case "ei":
+                case "en":
+                case "ou":
+                    return new String[] {syl};
+                default:
+                    return null;
+            }
+        }
+        return null;
     }
 
     @Override

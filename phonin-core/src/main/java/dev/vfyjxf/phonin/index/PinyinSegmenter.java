@@ -100,9 +100,10 @@ public final class PinyinSegmenter {
                         vocab.addAll(fuzzies.expandClosure(syl));
                     }
                 } else {
-                    String code = cfg.keyboard().encode(syl);
-                    if (code != null && !code.isEmpty()) {
-                        vocab.add(code);
+                    for (String code : cfg.keyboard().encodeAll(syl)) {
+                        if (code != null && !code.isEmpty()) {
+                            vocab.add(code);
+                        }
                     }
                 }
             }

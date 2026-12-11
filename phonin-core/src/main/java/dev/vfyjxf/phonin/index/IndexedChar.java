@@ -118,14 +118,15 @@ public final class IndexedChar {
         String[] sp = EMPTY;
         if (!kb.isIdentity()) {
             if (syls.length == 1) {
-                String code = kb.encode(syls[0]);
-                sp = (code != null && !code.isEmpty()) ? new String[] {code} : EMPTY;
+                String[] codes = kb.encodeAll(syls[0]);
+                sp = codes.length == 0 ? EMPTY : codes;
             } else {
                 LinkedHashSet<String> set = new LinkedHashSet<>(syls.length * 2);
                 for (int i = 0; i < syls.length; i++) {
-                    String code = kb.encode(syls[i]);
-                    if (code != null && !code.isEmpty()) {
-                        set.add(code);
+                    for (String code : kb.encodeAll(syls[i])) {
+                        if (code != null && !code.isEmpty()) {
+                            set.add(code);
+                        }
                     }
                 }
                 sp = set.isEmpty() ? EMPTY : set.toArray(new String[0]);
