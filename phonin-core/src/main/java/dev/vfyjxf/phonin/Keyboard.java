@@ -1,51 +1,52 @@
 package dev.vfyjxf.phonin;
 
 /**
- * A keyboard maps a toneless syllable to the surface string the user types. The {@link #identity}
- * passes the syllable through unchanged (so the system's own romanization / Bopomofo is used);
- * shuangpin keyboards live in the {@code phonin-mandarin} module ({@code ShuangpinKeyboard}).
- * Implement this interface to plug in a custom keymap.
- *
- * <p>{@link #encode} returns the surface for a toneless syllable, or {@code null} if the syllable
- * has no representation under this keyboard (the matcher then drops that reading).
+ * Maps a toneless phonetic syllable to the key sequence typed by a user. {@link #IDENTITY} passes
+ * syllables through unchanged (quanpin / jyutping / romaji / raw zhuyin). Shuangpin, Daqian, and
+ * 2-bulsik layouts implement this interface.
  */
 public interface Keyboard {
 
     /**
-     * Whether this keyboard leaves the system's own surface unchanged (no re-mapping).
+     * Stable identifier for this keyboard (used in config fingerprinting and diagnostics).
+     */
+    String id();
+
+    /**
+     * Whether this keyboard passes the system's own surface through unchanged.
      */
     boolean isIdentity();
 
     /**
-     * Map a toneless syllable to this keyboard's surface, or {@code null} if the syllable has no
-     * code under this keyboard (the caller drops the reading in that case).
+     * Encode a toneless syllable to its typed key sequence, or {@code null} if unsupported.
      */
     String encode(String tonelessSyllable);
 
     /**
-     * Normalize a raw user query before matching. The default passes the query through unchanged;
-     * keyboards over a latin alphabet override this with {@link #normalizeLatin} so uppercase input
-     * and the {@code ü} alias work. Case-sensitive keyboards (e.g. Korean 2-bulsik, where {@code R}
-     * and {@code r} are different keys) must keep the pass-through.
+     * Normalize a raw user query before matching. Latin-based keyboards override this with {@link
+     * #normalizeLatin(String)}; case-sensitive keyboards (e.g. Korean 2-bulsik) keep pass-through.
      */
     default String normalizeQuery(String query) {
         return query;
     }
 
     /**
-     * Lowercase ASCII letters and map {@code ü}/{@code Ü} to {@code v} (the standard pinyin ü
-     * alias). Zero-allocation when the query is already normalized.
+     * Lowercase ASCII letters and map {@code ü}/{@code Ü} to {@code v}. Zero-allocation when the
+     * query is already normalized.
      */
     static String normalizeLatin(String query) {
         int n = query.length();
         for (int i = 0; i < n; i++) {
             char c = query.charAt(i);
-            if ((c >= 'A' && c <= 'Z') || c == 'ü' || c == 'Ü') {
+            if ((c >= 'A' && c <= 'Z') || c == '\u00FC' || c == '\u00DC') { // ü / Ü
                 StringBuilder b = new StringBuilder(n).append(query, 0, i);
                 for (int j = i; j < n; j++) {
                     char d = query.charAt(j);
-                    if (d >= 'A' && d <= 'Z') d += 'a' - 'A';
-                    else if (d == 'ü' || d == 'Ü') d = 'v';
+                    if (d >= 'A' && d <= 'Z') {
+                        d += 'a' - 'A';
+                    } else if (d == '\u00FC' || d == '\u00DC') { // ü / Ü
+                        d = 'v';
+                    }
                     b.append(d);
                 }
                 return b.toString();
@@ -55,10 +56,15 @@ public interface Keyboard {
     }
 
     /**
-     * The pass-through keyboard: the system's surface is used as-is.
+     * Pass-through keyboard for Latin-romanized systems (Mandarin quanpin, Cantonese, Japanese).
      */
-    Keyboard identity =
+    Keyboard IDENTITY =
             new Keyboard() {
+                @Override
+                public String id() {
+                    return "identity";
+                }
+
                 @Override
                 public boolean isIdentity() {
                     return true;
@@ -72,6 +78,11 @@ public interface Keyboard {
                 @Override
                 public String normalizeQuery(String query) {
                     return normalizeLatin(query);
+                }
+
+                @Override
+                public String toString() {
+                    return "identity";
                 }
             };
 }

@@ -1,15 +1,15 @@
 package dev.vfyjxf.phonin;
 
 /**
- * How tone information in a reading is treated during matching.
+ * Policy for tone matching.
  */
 public enum TonePolicy {
     /**
-     * Tones are ignored: the matchable surface is the toneless syllable. The default.
+     * Strip tones and match toneless syllables (default).
      */
     IGNORE,
     /**
-     * Tones are required: the surface is the tone-marked normalized form.
+     * Match tone-bearing normalized surfaces when using the identity keyboard.
      */
     STRICT
 }

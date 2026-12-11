@@ -50,11 +50,11 @@ publishing {
 dependencies {
     implementation(rootProject.libs.fastutil)
 
-    // Core tests exercise Mandarin (shuangpin) and Korean keyboards, plus all five datasets.
+    // Core tests exercise Mandarin (shuangpin), Zhuyin (Daqian), and Korean keyboards, plus all five datasets.
     testImplementation(project(":phonin-mandarin"))
+    testImplementation(project(":phonin-zhuyin"))
     testImplementation(project(":phonin-korean"))
     testRuntimeOnly(project(":phonin-cantonese"))
-    testRuntimeOnly(project(":phonin-zhuyin"))
     testRuntimeOnly(project(":phonin-japanese"))
 
     testImplementation(rootProject.libs.junit.jupiter)

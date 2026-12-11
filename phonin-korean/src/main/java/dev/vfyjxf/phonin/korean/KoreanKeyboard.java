@@ -95,6 +95,11 @@ public final class KoreanKeyboard implements Keyboard {
     }
 
     @Override
+    public String id() {
+        return "korean:" + layout.name().toLowerCase();
+    }
+
+    @Override
     public boolean isIdentity() {
         return false;
     }

@@ -1,36 +1,42 @@
 package dev.vfyjxf.phonin.search;
 
 import dev.vfyjxf.phonin.MatchMode;
-import dev.vfyjxf.phonin.Options;
+import dev.vfyjxf.phonin.PhonInEngine;
 import java.util.List;
 
 /**
- * An index over a set of names (strings), searched phonetically against one query at a time.
- * Adapted from {@code me.towdium.pinin.searchers.Searcher}; PhonIn drops PinIn's {@code context()}
- * and {@code Ticket} cache-invalidation (an immutable {@link Options} is bound at construction, so
- * there is nothing to invalidate — different options need a different Searcher).
+ * Thread-safe, hot-reloadable phonetic index over a collection of named entries.
  *
- * <p>Results are correct iff they equal the direct {@link dev.vfyjxf.phonin.core.match.Matcher}
- * over the same names + {@link Options} + {@link MatchMode}; Searchers are an optimization, not a
- * semantic change.
- *
- * <p>Not thread-safe (the trie and accelerator carry mutable, non-volatile build/search state);
- * create one per thread or synchronize external access. A single thread can interleave {@link
- * #put} and {@link #search} freely.
+ * <p>Bound to a {@link PhonInEngine}: concurrent {@link #search(String)} calls are lock-free on
+ * engine snapshots and synchronize only via read locks against {@link #put(String, Object)}.
  */
 public interface Searcher<T> {
 
     /**
-     * Index a name with an arbitrary caller-supplied identifier, returned by {@link #search}.
+     * Index a name with an arbitrary caller-supplied identifier.
      */
     void put(String name, T identifier);
 
     /**
-     * All identifiers whose name matches the query under this searcher's mode + options.
+     * Return all identifiers whose indexed name matches {@code query} under the engine's current
+     * {@link dev.vfyjxf.phonin.PhonInSnapshot}.
      */
     List<T> search(String query);
 
-    Options options();
+    /**
+     * Explicitly synchronize internal index caches with the bound {@link PhonInEngine}'s latest
+     * snapshot (optional — searches also detect generation changes automatically).
+     */
+    void refresh();
+
+    /**
+     * Remove all indexed entries.
+     */
+    void clear();
+
+    int size();
 
     MatchMode mode();
+
+    PhonInEngine engine();
 }

@@ -1,19 +1,19 @@
 package dev.vfyjxf.phonin;
 
 /**
- * How the query is anchored against the text.
+ * Anchoring mode for phonetic matching and {@link dev.vfyjxf.phonin.search.Searcher} indices.
  */
 public enum MatchMode {
     /**
-     * The query occurs anywhere in the text.
+     * Query may match any substring of the text (allows partial final syllable).
      */
     CONTAINS,
     /**
-     * The text starts with the query (prefix; the query may end mid-element).
+     * Query must match from the start of the text (allows partial final syllable).
      */
     BEGINS,
     /**
-     * The text equals the query exactly.
+     * Query must consume the entire text exactly (no trailing partial syllable).
      */
     EXACT
 }

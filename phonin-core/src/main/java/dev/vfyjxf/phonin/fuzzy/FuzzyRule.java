@@ -3,25 +3,44 @@ package dev.vfyjxf.phonin.fuzzy;
 import java.util.Set;
 
 /**
- * A named phonetic-equivalence rule (e.g. Mandarin zh&lt;-&gt;z). The engine applies a rule to a
- * phoneme's surface string to expose {@link #variants(String)} alongside the original surface. The
- * Java implementations in {@code FuzzyRules} mirror {@code tools/phonin_data/fuzzy.py}
- * <b>exactly</b> (same name, same transform) so the fuzzy cases generated in Python are a faithful
- * regression net for the engine.
+ * A fuzzy phonetic rewrite rule operating on a toneless syllable surface.
  *
- * <p>The built-in catalogue ships fifteen rules across Mandarin, Cantonese, Zhuyin and Japanese;
- * see {@code FuzzyRules.rules()}. No rule is enabled unless it is explicitly added to the call's
- * {@link dev.vfyjxf.phonin.Options}.
+ * <p>Rules participate in two complementary operations orchestrated by {@link FuzzyRuleSet}:
+ *
+ * <ul>
+ *   <li><b>Expansion ({@link #variants})</b>: produces alternate spellings accepted during direct /
+ *       trie matching and shuangpin encoding. {@link FuzzyRuleSet#expandClosure} computes the full
+ *       fixed-point closure across all active rules so combinations like {@code zh<->z} + {@code
+ *       ang<->an} expand {@code zhuang} to {@code {zhuang, zuang, zhuan, zuan}}.
+ *   <li><b>Canonicalization ({@link #canonical})</b>: maps fuzzy-equivalent syllables to one
+ *       deterministic canonical representative (e.g. {@code zhuang/zuang/zhuan/zuan -> zuan}) for
+ *       zero-bloat inverted indexing in Lucene and in-memory search engines.
+ * </ul>
  */
 public interface FuzzyRule {
+
     /**
-     * Stable identifier shared with the dataset's {@code fuzzies} field, e.g. {@code "FUZZY_ZH_Z"}.
+     * Unique, stable identifier (e.g. {@code "FUZZY_ZH_Z"}).
      */
     String name();
 
     /**
-     * Alternative surface strings (NOT including the original). Empty if the rule does not fire on
-     * this surface.
+     * Whether this rule is symmetric (e.g. {@code zh <-> z}) or a one-way simplification/merge
+     * (e.g. {@code ng-omit}: {@code ngo -> o}).
+     */
+    boolean isSymmetric();
+
+    /**
+     * Direct single-step fuzzy variants of {@code surface} (excluding {@code surface} itself unless
+     * empty).
      */
     Set<String> variants(String surface);
+
+    /**
+     * Deterministic canonical representative for {@code surface} under this rule. Default returns
+     * {@code surface} unchanged.
+     */
+    default String canonical(String surface) {
+        return surface;
+    }
 }

@@ -1,31 +1,25 @@
 package dev.vfyjxf.phonin;
 
-import java.util.Collections;
+import java.util.Collection;
 
 /**
- * Routes a codepoint to the {@link PhoneticSystem} it should be matched under, so a single match
- * call can handle mixed-script text (e.g. Mandarin Han next to Korean Hangul). In single-system
- * mode (the default, {@link Options#builder(PhoneticSystem)}) the router is unused; in MULTI mode
- * ({@link Options#multi(CodepointRouter)}) each text codepoint is matched by the system this router
- * returns for it, or — when it returns {@code null} — as a literal char (the codepoint itself).
- *
- * <p>The predefined block router lives in {@code phonin-core} ({@code ByBlockRouter}). It maps
- * Hangul &rarr; Korean, kana &rarr; Japanese, Bopomofo &rarr; Zhuyin, CJK Han &rarr; a
- * caller-chosen {@code hanDefault}, everything else &rarr; {@code null}. Implement this interface
- * for custom routing.
+ * Routes each Unicode codepoint to a {@link PhoneticSpec} in multi-script matching mode.
  */
 public interface CodepointRouter {
 
     /**
-     * The system to match {@code codepoint} under, or {@code null} to match it as a literal char.
+     * Stable identifier for config fingerprinting.
      */
-    PhoneticSystem systemFor(int codepoint);
+    String id();
 
     /**
-     * The systems this router may return. Used for on-demand data loading. Custom routers that
-     * return an empty iterable will not cause any systems to be loaded automatically.
+     * Choose the {@link PhoneticSpec} responsible for {@code codepoint}, or {@code null} for
+     * literal-only matching.
      */
-    default Iterable<PhoneticSystem> knownSystems() {
-        return Collections.emptyList();
-    }
+    PhoneticSpec route(int codepoint);
+
+    /**
+     * All systems this router may return (so dictionaries can be loaded up front).
+     */
+    Collection<PhoneticSpec> knownSpecs();
 }

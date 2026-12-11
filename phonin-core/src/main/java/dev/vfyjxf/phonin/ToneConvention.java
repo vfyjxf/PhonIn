@@ -1,15 +1,11 @@
 package dev.vfyjxf.phonin;
 
 /**
- * How a system marks tone on its normalized reading, so the toneless syllable (the default
- * matchable surface) can be recovered. A property of {@link PhoneticSystem}, not a per-system
- * switch elsewhere: the predefined systems carry the convention they need, and a custom system
- * supplies its own.
+ * How tones are encoded in a phonetic system's normalized readings.
  */
 public enum ToneConvention {
-
     /**
-     * No tone marking (Japanese romaji, Korean Revised Romanization). Surface = normalized.
+     * No tone markers in normalized readings (e.g. Japanese romaji, Korean Hangul).
      */
     NONE {
         @Override
@@ -17,40 +13,52 @@ public enum ToneConvention {
             return normalized;
         }
     },
-
     /**
-     * A trailing ASCII digit carries the tone (Mandarin 1-5, Cantonese 1-9).
+     * Trailing ASCII digit 0-9 encodes the tone (e.g. Mandarin {@code zhong1}, Cantonese {@code
+     * zung1}).
      */
     DIGIT {
         @Override
         public String strip(String normalized) {
-            if (normalized.isEmpty()) return normalized;
-            char last = normalized.charAt(normalized.length() - 1);
-            return Character.isDigit(last)
-                    ? normalized.substring(0, normalized.length() - 1)
-                    : normalized;
+            int len = normalized.length();
+            if (len > 0) {
+                char last = normalized.charAt(len - 1);
+                if (last >= '0' && last <= '9') {
+                    return normalized.substring(0, len - 1);
+                }
+            }
+            return normalized;
         }
     },
-
     /**
-     * Bopomofo trailing tone marks ˊ ˇ ˋ ˙ (and a leading ˙).
+     * Bopomofo tone marks (ˊ ˇ ˋ ˙) at start or end of a Zhuyin reading.
      */
     ZHUYIN {
         @Override
         public String strip(String normalized) {
-            if (normalized.isEmpty()) return normalized;
-            String s = normalized;
-            char last = s.charAt(s.length() - 1);
-            if (last == 'ˊ' || last == 'ˇ' || last == 'ˋ' || last == '˙') {
-                s = s.substring(0, s.length() - 1);
+            int start = 0;
+            int end = normalized.length();
+            while (start < end && isZhuyinTone(normalized.charAt(start))) {
+                start++;
             }
-            if (!s.isEmpty() && s.charAt(0) == '˙') s = s.substring(1);
-            return s;
+            while (end > start && isZhuyinTone(normalized.charAt(end - 1))) {
+                end--;
+            }
+            return (start == 0 && end == normalized.length())
+                    ? normalized
+                    : normalized.substring(start, end);
+        }
+
+        private boolean isZhuyinTone(char c) {
+            return c == '\u02CA' // ˊ second tone
+                    || c == '\u02C7' // ˇ third tone
+                    || c == '\u02CB' // ˋ fourth tone
+                    || c == '\u02D9'; // ˙ neutral tone
         }
     };
 
     /**
-     * Recover the toneless syllable from a normalized reading.
+     * Strip tone markers from a normalized reading, returning its toneless syllable.
      */
     public abstract String strip(String normalized);
 }
