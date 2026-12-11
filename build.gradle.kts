@@ -4,7 +4,7 @@
 // build.gradle.kts. The root only keeps project-wide coordinates and helper tasks.
 
 group = "dev.vfyjxf.phonin"
-version = "0.1"
+version = "0.2"
 
 // Build the dataset by running the Python pipeline under tools/.
 tasks.register<Exec>("refreshDatasets") {
